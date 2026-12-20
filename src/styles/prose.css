@@ -1,6 +1,6 @@
 /* Long-form reading styles for rendered Markdown. */
 .prose-galaxy {
-  --prose-measure: 70ch;
+  --prose-measure: 60ch;
   font-size: 18px;
   line-height: 1.76;
   color: #e4e8f4;
@@ -13,7 +13,13 @@
     line-height: 1.72;
   }
 }
-.prose-galaxy > * {
+.prose-galaxy > p,
+.prose-galaxy > ul,
+.prose-galaxy > ol,
+.prose-galaxy > blockquote,
+.prose-galaxy > dl,
+.prose-galaxy > details,
+.prose-galaxy > .callout {
   max-width: var(--prose-measure);
 }
 .prose-galaxy > pre,
@@ -45,8 +51,8 @@
   position: relative;
   color: var(--color-ink);
   font-weight: 600;
-  letter-spacing: -0.025em;
-  line-height: 1.2;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
   scroll-margin-top: calc(var(--header-h) + 24px);
 }
 .prose-galaxy h2 {
@@ -255,6 +261,18 @@
 }
 .prose-galaxy .katex-error {
   color: var(--color-rose);
+}
+@media (max-width: 639px) {
+  .prose-galaxy .katex {
+    display: inline-block;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    vertical-align: middle;
+  }
+  .prose-galaxy .katex-display > .katex {
+    display: block;
+  }
 }
 
 @media (max-width: 1100px) {

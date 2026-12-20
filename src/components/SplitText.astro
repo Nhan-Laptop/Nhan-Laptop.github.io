@@ -1,5 +1,5 @@
 ---
-/** Wraps each word so it can slide up from a mask. Screen readers read the plain text once. */
+/** Wraps each word so it can slide up from a mask. One inline text source, read once. */
 interface Props {
   text: string;
   class?: string;
@@ -9,12 +9,4 @@ const { text, class: className = '', offset = 0 } = Astro.props;
 const words = text.split(/\s+/).filter(Boolean);
 ---
 
-<span class={className}><span class="sr-only">{text} </span><span aria-hidden="true">{
-    words.map((w, i) => (
-      <>
-        <span class="split-word" style={`--w:${i + offset}`}>
-          <span>{w}</span>
-        </span>{' '}
-      </>
-    ))
-  }</span></span>
+<span class={className}>{words.map((w, i) => <Fragment><span class="split-word" style={`--w:${i + offset}`}><span>{w}</span></span>{i < words.length - 1 ? ' ' : ''}</Fragment>)}</span>

@@ -40,7 +40,7 @@ const toc = headings.filter((h) => h.depth <= 3);
       <a href={cat.href} class="flex items-center gap-2 hover:text-ink" style={`color:${cat.color}`}><span class="dot size-1.5"></span>{cat.plural}</a>
     </nav>
     <h1
-      class="mt-5 max-w-4xl text-[clamp(2.15rem,1.4rem+3.1vw,4.15rem)] font-medium leading-[1.06] tracking-[-0.032em] text-balance text-ink"
+      class="mt-5 max-w-4xl text-[clamp(2rem,1.35rem+2.4vw,3.4rem)] font-medium leading-[1.14] tracking-[-0.022em] text-balance text-ink"
       style={`view-transition-name: t-${hash(id)}`}
     >
       {title}
@@ -78,7 +78,7 @@ const toc = headings.filter((h) => h.depth <= 3);
                   aria-current={s.current ? 'page' : undefined}
                   class="flex h-full flex-col gap-1.5 rounded-2xl border border-line bg-void/45 px-4 py-3 text-sm text-mist transition-colors hover:border-line-strong hover:bg-panel-raised/70 hover:text-ink aria-[current=page]:border-star/60 aria-[current=page]:bg-star/[0.12] aria-[current=page]:text-ink"
                 >
-                  <span class="font-mono text-[11px] text-dim">Part {s.n}</span>
+                  <span class="font-mono text-xs text-dim">Part {s.n}</span>
                   <span class="line-clamp-2 leading-snug">{s.title}</span>
                 </a>
               </li>
@@ -115,7 +115,7 @@ const toc = headings.filter((h) => h.depth <= 3);
                     href={`#${h.id}`}
                     data-toc-link={h.id}
                     class:list={[
-                      '-ml-px block border-l-2 border-transparent py-1.5 leading-snug text-dim transition-colors hover:text-ink data-[active]:border-star data-[active]:text-ink',
+                      '-ml-px block min-h-9 border-l-2 border-transparent py-2 leading-snug text-dim transition-colors hover:text-ink data-[active]:border-star data-[active]:text-ink',
                       h.depth === 2 ? 'pl-3.5' : 'pl-6 text-[13px]',
                     ]}
                   >
@@ -159,7 +159,7 @@ const toc = headings.filter((h) => h.depth <= 3);
             {related.map((r) => (
               <li>
                 <a href={r.href} class="glass glass-lift flex h-full flex-col gap-3 rounded-3xl p-5">
-                  <span class="flex items-center gap-2 font-mono text-[11px] uppercase" style={`color:${CATEGORIES[r.category].color}`}>
+                  <span class="flex items-center gap-2 font-mono text-xs uppercase" style={`color:${CATEGORIES[r.category].color}`}>
                     <span class="dot size-1.5" />
                     {CATEGORIES[r.category].label}
                   </span>
@@ -173,7 +173,18 @@ const toc = headings.filter((h) => h.depth <= 3);
     }
   </section>
 
-  <dialog data-lightbox class="m-auto max-h-[92vh] max-w-[94vw] overflow-hidden rounded-2xl border border-line-strong bg-void p-0 backdrop:bg-void/90 backdrop:backdrop-blur"></dialog>
+  <dialog
+    data-lightbox
+    aria-label="Image preview"
+    class="m-auto max-h-[92vh] max-w-[94vw] overflow-hidden rounded-2xl border border-line-strong bg-void p-0 backdrop:bg-void/90 backdrop:backdrop-blur"
+  >
+    <button
+      type="button"
+      data-lightbox-close
+      class="fixed right-4 top-4 z-10 grid size-11 place-items-center rounded-full border border-line-strong bg-panel/90 text-ink backdrop-blur-md hover:border-star"
+      aria-label="Close image preview">×</button
+    >
+  </dialog>
   <script>
     import '../scripts/article';
   </script>

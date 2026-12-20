@@ -1,3 +1,7 @@
+---
+summary: "Báo cáo về mã hóa đối xứng: lý thuyết và cài đặt AES, các chế độ ECB/CBC/GCM, cùng lời giải bài tập Cryptohack về block và stream cipher."
+---
+
 # Symmetric Ciphers
 
 **Tags:** #SymmetricCipher #Cryptography #AES #Writeup

@@ -13,6 +13,7 @@ const STORAGE_KEY = 'nhan_atlas_pet_v1';
 interface PetAssetCache {
   ready: Promise<void>;
   images: HTMLImageElement[];
+  full: boolean;
 }
 
 function loadPrefs(): PetPrefs {
@@ -71,6 +72,8 @@ function bootPet(): void {
   const root: HTMLElement = rootQuery;
   const actor: HTMLElement = actorQuery;
   const sprite: HTMLImageElement = spriteQuery;
+  sprite.alt = '';
+  sprite.draggable = false;
 
   const toggles = [...document.querySelectorAll<HTMLButtonElement>('[data-pet-toggle]')];
   const switches = [...document.querySelectorAll<HTMLButtonElement>('[data-pet-switch]')];
@@ -81,8 +84,23 @@ function bootPet(): void {
   let reduced = motionQuery.matches;
 
   const staticFrames = new Map<PetId, string>();
+  const idleImages = new Map<PetId, HTMLImageElement | null>();
+  const idleLoads = new Map<PetId, Promise<HTMLImageElement | null>>();
   const assetCache = new Map<PetId, PetAssetCache>();
   let lastSpriteSrc = '';
+  let lastEnabled: string | null = null;
+  let lastReduced: string | null = null;
+  let lastState: EngineSnapshot['state'] | null = null;
+  let lastPetId: PetId | null = null;
+  let lastDragging: string | null = null;
+  let lastSleepFallback: string | null = null;
+  let lastActorTransform: string | null = null;
+  let lastFlipTransform: string | null = null;
+  let lastMotionTransform: string | null = null;
+  let lastStarTransform: string | null = null;
+  let lastStarHidden: boolean | null = null;
+  let lastZzzHidden: boolean | null = null;
+  let lastChromeHidden: boolean | null = null;
   let actorW = 72;
   let actorH = 58;
   let currentBounds: Bounds = { minX: 44, maxX: 1000, minY: 148, maxY: 700 };
@@ -103,17 +121,12 @@ function bootPet(): void {
     Boolean(document.querySelector('canvas[data-galaxy]'));
 
   function measureSafeBottom(): number {
-    const probe = document.createElement('div');
-    probe.style.cssText =
-      'position:fixed;left:0;bottom:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom,0px);';
-    document.body.appendChild(probe);
-    const value = parseFloat(window.getComputedStyle(probe).paddingBottom) || 0;
-    probe.remove();
-    return value;
+    const value = window.getComputedStyle(root).getPropertyValue('--pet-safe-bottom');
+    return parseFloat(value) || 0;
   }
 
   function computeBounds(): Bounds {
-    const vw = window.innerWidth;
+    const vw = document.documentElement.clientWidth;
     const vh = window.innerHeight;
     const rootStyle = window.getComputedStyle(document.documentElement);
     const headerH = parseFloat(rootStyle.getPropertyValue('--header-h')) || 72;
@@ -125,8 +138,8 @@ function bootPet(): void {
   }
 
   function measureActor(): void {
-    const fallbackW = window.innerWidth < 640 ? 60 : 72;
-    const fallbackH = window.innerWidth < 640 ? 48 : 58;
+    const fallbackW = document.documentElement.clientWidth < 640 ? 60 : 72;
+    const fallbackH = document.documentElement.clientWidth < 640 ? 48 : 58;
     actorW = actor.offsetWidth || fallbackW;
     actorH = actor.offsetHeight || fallbackH;
   }
@@ -173,56 +186,90 @@ function bootPet(): void {
     }
   }
 
-  function preloadPet(petId: PetId): PetAssetCache {
-    const existing = assetCache.get(petId);
+  function loadIdleImage(petId: PetId): Promise<HTMLImageElement | null> {
+    if (idleImages.has(petId)) return Promise.resolve(idleImages.get(petId) ?? null);
+    const inflight = idleLoads.get(petId);
+    if (inflight) return inflight;
+    const entry = PET_CATALOG[petId];
+    const img = new Image();
+    img.decoding = 'async';
+    img.draggable = false;
+    const load = new Promise<HTMLImageElement | null>((resolve) => {
+      const finish = (ok: boolean) => {
+        idleImages.set(petId, ok ? img : null);
+        idleLoads.delete(petId);
+        if (reduced && prefs.petId === petId) {
+          staticFrames.set(petId, ok ? captureFrame(img, entry.icon) : entry.icon);
+          applySprite(engine.getActiveSpriteSlot());
+        }
+        resolve(ok ? img : null);
+      };
+      img.addEventListener('load', () => finish(true), { once: true });
+      img.addEventListener('error', () => finish(false), { once: true });
+      img.src = entry.sprites.idle;
+    });
+    idleLoads.set(petId, load);
+    return load;
+  }
+
+  function loadImage(url: string): Promise<HTMLImageElement> {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.draggable = false;
+      const finish = () => resolve(img);
+      img.addEventListener('load', finish, { once: true });
+      img.addEventListener('error', finish, { once: true });
+      img.src = url;
+    });
+  }
+
+  function ensureStaticFrame(petId: PetId): string {
+    const existing = staticFrames.get(petId);
     if (existing) return existing;
     const entry = PET_CATALOG[petId];
-    const urls = [...new Set(Object.values(entry.sprites))];
-    const images: HTMLImageElement[] = [];
+    if (!idleImages.has(petId)) {
+      void loadIdleImage(petId);
+      return entry.icon;
+    }
+    const img = idleImages.get(petId);
+    const frame = img ? captureFrame(img, entry.icon) : entry.icon;
+    staticFrames.set(petId, frame);
+    return frame;
+  }
 
-    const loads = urls.map(
-      (url) =>
-        new Promise<void>((resolve) => {
-          const img = new Image();
-          img.decoding = 'async';
-          images.push(img);
-          const finish = () => resolve();
-          if (url === entry.sprites.idle) {
-            img.addEventListener(
-              'load',
-              () => {
-                staticFrames.set(petId, captureFrame(img, entry.icon));
-                if (reduced && prefs.petId === petId) {
-                  applySprite(engine.getActiveSpriteSlot());
-                }
-                finish();
-              },
-              { once: true },
-            );
-            img.addEventListener(
-              'error',
-              () => {
-                staticFrames.set(petId, entry.icon);
-                if (reduced && prefs.petId === petId) {
-                  applySprite(engine.getActiveSpriteSlot());
-                }
-                finish();
-              },
-              { once: true },
-            );
-          } else {
-            img.addEventListener('load', finish, { once: true });
-            img.addEventListener('error', finish, { once: true });
-          }
-          img.src = url;
-        }),
+  function loadRemainingSprites(petId: PetId, cache: PetAssetCache): Promise<void> {
+    if (cache.full) return cache.ready;
+    cache.full = true;
+    const entry = PET_CATALOG[petId];
+    const urls = [...new Set(Object.values(entry.sprites))].filter(
+      (url) => url !== entry.sprites.idle,
     );
+    const loads = urls.map((url) =>
+      loadImage(url).then((img) => {
+        cache.images.push(img);
+      }),
+    );
+    cache.ready = Promise.all([cache.ready, ...loads]).then(() => undefined);
+    return cache.ready;
+  }
 
+  function preloadPet(petId: PetId): PetAssetCache {
+    const existing = assetCache.get(petId);
+    if (existing) {
+      if (!reduced && !existing.full) void loadRemainingSprites(petId, existing);
+      return existing;
+    }
     const cache: PetAssetCache = {
-      ready: Promise.all(loads).then(() => undefined),
-      images,
+      ready: Promise.resolve(),
+      images: [],
+      full: false,
     };
     assetCache.set(petId, cache);
+    cache.ready = loadIdleImage(petId).then((img) => {
+      if (img) cache.images.push(img);
+    });
+    if (!reduced) void loadRemainingSprites(petId, cache);
     return cache;
   }
 
@@ -235,49 +282,103 @@ function bootPet(): void {
       lastSpriteSrc = next;
       sprite.src = next;
     }
-    sprite.alt = '';
-    sprite.draggable = false;
+  }
+
+  function setZzzHidden(hidden: boolean): void {
+    if (!zzz || hidden === lastZzzHidden) return;
+    lastZzzHidden = hidden;
+    zzz.hidden = hidden;
+  }
+
+  function setStarHidden(hidden: boolean): void {
+    if (!star || hidden === lastStarHidden) return;
+    lastStarHidden = hidden;
+    star.hidden = hidden;
+  }
+
+  function setStarTransform(transform: string): void {
+    if (!star || transform === lastStarTransform) return;
+    lastStarTransform = transform;
+    star.style.transform = transform;
   }
 
   function render(snapshot: EngineSnapshot): void {
     currentSnapshot = snapshot;
     const entry = PET_CATALOG[prefs.petId];
 
-    root.dataset.petEnabled = String(prefs.enabled);
-    root.dataset.petReduced = String(reduced);
-    actor.dataset.petState = snapshot.state;
-    actor.dataset.petId = prefs.petId;
-    actor.dataset.petDragging = String(snapshot.dragging);
-    actor.dataset.petSleepFallback = String(
-      snapshot.state === 'sleep' && !entry.hasNativeSleep,
-    );
+    const enabledValue = String(prefs.enabled);
+    if (enabledValue !== lastEnabled) {
+      lastEnabled = enabledValue;
+      root.dataset.petEnabled = enabledValue;
+    }
+    const reducedValue = String(reduced);
+    if (reducedValue !== lastReduced) {
+      lastReduced = reducedValue;
+      root.dataset.petReduced = reducedValue;
+    }
+    if (snapshot.state !== lastState) {
+      lastState = snapshot.state;
+      actor.dataset.petState = snapshot.state;
+    }
+    if (prefs.petId !== lastPetId) {
+      lastPetId = prefs.petId;
+      actor.dataset.petId = prefs.petId;
+    }
+    const draggingValue = String(snapshot.dragging);
+    if (draggingValue !== lastDragging) {
+      lastDragging = draggingValue;
+      actor.dataset.petDragging = draggingValue;
+    }
+    const sleepFallbackValue = String(snapshot.state === 'sleep' && !entry.hasNativeSleep);
+    if (sleepFallbackValue !== lastSleepFallback) {
+      lastSleepFallback = sleepFallbackValue;
+      actor.dataset.petSleepFallback = sleepFallbackValue;
+    }
 
     const tx = snapshot.x - actorW / 2;
     const ty = snapshot.y - actorH;
-    actor.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
-    if (flip) flip.style.transform = `scaleX(${snapshot.facing})`;
+    const actorTransform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
+    if (actorTransform !== lastActorTransform) {
+      lastActorTransform = actorTransform;
+      actor.style.transform = actorTransform;
+    }
+    if (flip) {
+      const flipTransform = `scaleX(${snapshot.facing})`;
+      if (flipTransform !== lastFlipTransform) {
+        lastFlipTransform = flipTransform;
+        flip.style.transform = flipTransform;
+      }
+    }
     if (motion) {
       const visualTilt = snapshot.dragTiltDeg * snapshot.facing;
-      motion.style.transform = `translate3d(0, ${snapshot.jumpOffsetY.toFixed(2)}px, 0) rotate(${visualTilt.toFixed(2)}deg)`;
+      const motionTransform = `translate3d(0, ${snapshot.jumpOffsetY.toFixed(2)}px, 0) rotate(${visualTilt.toFixed(2)}deg)`;
+      if (motionTransform !== lastMotionTransform) {
+        lastMotionTransform = motionTransform;
+        motion.style.transform = motionTransform;
+      }
     }
 
     applySprite(snapshot.spriteSlot);
 
-    if (zzz) zzz.hidden = !(snapshot.zzz && prefs.enabled);
+    if (zzz) {
+      setZzzHidden(!(snapshot.zzz && prefs.enabled));
+    }
 
     if (star) {
       if (!reduced && prefs.enabled && snapshot.projectile.active) {
-        star.hidden = false;
-        star.style.transform = `translate3d(${snapshot.projectile.x.toFixed(1)}px, ${snapshot.projectile.y.toFixed(1)}px, 0) rotate(${snapshot.projectile.rotation.toFixed(1)}deg)`;
+        setStarHidden(false);
+        setStarTransform(
+          `translate3d(${snapshot.projectile.x.toFixed(1)}px, ${snapshot.projectile.y.toFixed(1)}px, 0) rotate(${snapshot.projectile.rotation.toFixed(1)}deg)`,
+        );
       } else if (!reducedStarActive) {
-        star.hidden = true;
+        setStarHidden(true);
       }
     }
   }
 
   function syncControls(): void {
     const entry = PET_CATALOG[prefs.petId];
-    const toggleLabel = prefs.enabled ? 'Pause pet animation' : 'Resume pet animation';
+    const toggleLabel = prefs.enabled ? 'Pause pixel pet' : 'Resume pixel pet';
     toggles.forEach((btn) => {
       if (!btn.hasAttribute('data-pause')) btn.setAttribute('data-pause', '');
       btn.setAttribute('aria-pressed', String(prefs.enabled));
@@ -329,12 +430,12 @@ function bootPet(): void {
     );
     clearReducedFeedback();
     reducedStarActive = true;
-    star.hidden = false;
-    star.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(0deg)`;
+    setStarHidden(false);
+    setStarTransform(`translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(0deg)`);
     reducedStarTimer = window.setTimeout(() => {
       reducedStarTimer = 0;
       reducedStarActive = false;
-      if (star && !currentSnapshot.projectile.active) star.hidden = true;
+      if (star && !currentSnapshot.projectile.active) setStarHidden(true);
     }, 720);
   }
 
@@ -389,7 +490,17 @@ function bootPet(): void {
 
   function frame(now: number): void {
     rafId = 0;
-    if (!prefs.enabled || reduced || document.hidden) return;
+    if (!prefs.enabled || reduced || document.hidden || pointerDragging) return;
+    // Gently throttle checks while completely stationary (idle/sleep, no active projectile/celebration).
+    const stationary =
+      (currentSnapshot.state === 'idle' || currentSnapshot.state === 'sleep') &&
+      !currentSnapshot.projectile.active &&
+      !currentSnapshot.celebrating &&
+      Math.abs(currentSnapshot.jumpOffsetY) < 0.01;
+    if (stationary && lastFrame && now - lastFrame < 100) {
+      rafId = requestAnimationFrame(frame);
+      return;
+    }
     const dt = lastFrame ? (now - lastFrame) / 1000 : 1 / 60;
     lastFrame = now;
     const snapshot = engine.update(Math.min(dt, 0.05));
@@ -398,7 +509,7 @@ function bootPet(): void {
   }
 
   function startLoop(): void {
-    if (rafId || !prefs.enabled || reduced || document.hidden) return;
+    if (rafId || pointerDragging || !prefs.enabled || reduced || document.hidden) return;
     lastFrame = 0;
     rafId = requestAnimationFrame(frame);
   }
@@ -424,8 +535,8 @@ function bootPet(): void {
       stopLoop();
       clearReducedFeedback();
       clearTransientFx();
-      if (star) star.hidden = true;
-      if (zzz) zzz.hidden = true;
+      setStarHidden(true);
+      setZzzHidden(true);
       render(engine.getSnapshot());
     }
     savePrefs();
@@ -437,6 +548,7 @@ function bootPet(): void {
     prefs.petId = next;
     savePrefs();
     preloadPet(next);
+    if (reduced) ensureStaticFrame(next);
     syncControls();
     render(engine.getSnapshot());
   }
@@ -483,8 +595,8 @@ function bootPet(): void {
   }
 
   function closePopover(): void {
-    if (!popover) return;
-    if (!popover.hidden) popover.hidden = true;
+    if (!popover || popover.hidden) return;
+    popover.hidden = true;
     headerTrigger?.setAttribute('aria-expanded', 'false');
   }
 
@@ -496,19 +608,26 @@ function bootPet(): void {
 
   function syncChrome(): void {
     const hidden = isOverlayOpen();
-    if (dock) dock.dataset.petChromeHidden = hidden ? 'true' : 'false';
+    if (hidden !== lastChromeHidden) {
+      lastChromeHidden = hidden;
+      if (dock) dock.dataset.petChromeHidden = hidden ? 'true' : 'false';
+    }
     if (hidden) closePopover();
   }
 
   const chromeObserver = new MutationObserver(() => syncChrome());
-  document
-    .querySelectorAll('dialog, #mobile-menu, [data-card], #star-list')
-    .forEach((el) => {
-      chromeObserver.observe(el, {
-        attributes: true,
-        attributeFilter: ['open', 'hidden', 'style', 'class'],
-      });
+  document.querySelectorAll('dialog').forEach((el) => {
+    chromeObserver.observe(el, {
+      attributes: true,
+      attributeFilter: ['open'],
     });
+  });
+  document.querySelectorAll('#mobile-menu, [data-card], #star-list').forEach((el) => {
+    chromeObserver.observe(el, {
+      attributes: true,
+      attributeFilter: ['hidden', 'style', 'class'],
+    });
+  });
 
   /* Pointer interactions on the pet actor */
   let pointerId: number | null = null;
@@ -519,7 +638,7 @@ function bootPet(): void {
   let pointerDragging = false;
 
   actor.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || !prefs.enabled) return;
+    if (e.button !== 0 || !prefs.enabled || pointerId !== null) return;
     pointerId = e.pointerId;
     pointerStartX = e.clientX;
     pointerStartY = e.clientY;
@@ -536,12 +655,26 @@ function bootPet(): void {
       const dist = Math.hypot(e.clientX - pointerStartX, e.clientY - pointerStartY);
       if (dist < 6) return;
       pointerDragging = true;
+      stopLoop();
       engine.beginDrag();
     }
     engine.moveDrag(e.clientX - grabOffsetX, e.clientY - grabOffsetY, e.timeStamp);
     render(engine.getSnapshot());
     e.stopPropagation();
   });
+
+  function releaseActiveDrag(): boolean {
+    if (!pointerDragging) return false;
+    pointerDragging = false;
+    engine.endDrag();
+    const snapshot = engine.getSnapshot();
+    prefs.x = snapshot.x;
+    prefs.y = snapshot.y;
+    savePrefs();
+    render(snapshot);
+    if (prefs.enabled && !reduced && !document.hidden) startLoop();
+    return true;
+  }
 
   function finishPointer(e: PointerEvent, cancelled: boolean): void {
     if (pointerId !== e.pointerId) return;
@@ -553,17 +686,7 @@ function bootPet(): void {
     }
     e.stopPropagation();
 
-    if (pointerDragging) {
-      pointerDragging = false;
-      engine.endDrag();
-      const snapshot = engine.getSnapshot();
-      prefs.x = snapshot.x;
-      prefs.y = snapshot.y;
-      savePrefs();
-      render(snapshot);
-      startLoop();
-      return;
-    }
+    if (releaseActiveDrag()) return;
 
     if (!cancelled && prefs.enabled && !reduced) {
       engine.triggerHappyHop();
@@ -576,6 +699,28 @@ function bootPet(): void {
 
   actor.addEventListener('pointerup', (e) => finishPointer(e, false));
   actor.addEventListener('pointercancel', (e) => finishPointer(e, true));
+
+  function cancelActiveDrag(): void {
+    const activeId = pointerId;
+    pointerId = null;
+    if (activeId !== null) {
+      try {
+        if (actor.hasPointerCapture?.(activeId)) actor.releasePointerCapture(activeId);
+      } catch {
+        // Capture may already be released by the browser.
+      }
+    }
+    releaseActiveDrag();
+  }
+
+  actor.addEventListener('lostpointercapture', (e) => {
+    if (pointerId !== e.pointerId) return;
+    cancelActiveDrag();
+  });
+
+  window.addEventListener('blur', () => {
+    cancelActiveDrag();
+  });
 
   actor.addEventListener('dblclick', (e) => {
     e.preventDefault();
@@ -790,12 +935,20 @@ function bootPet(): void {
       stopLoop();
       clearReducedFeedback();
       clearTransientFx();
-      if (star) star.hidden = true;
+      setStarHidden(true);
+      ensureStaticFrame(prefs.petId);
       render(engine.getSnapshot());
     } else {
+      preloadPet(prefs.petId);
       render(engine.getSnapshot());
       if (prefs.enabled) startLoop();
     }
+  });
+
+  /* Close the compact popover when crossing into wide-desktop rail mode */
+  const dockModeQuery = window.matchMedia('(min-width: 1420px) and (min-height: 680px)');
+  dockModeQuery.addEventListener('change', (event) => {
+    if (event.matches) closePopover();
   });
 
   /* Visibility */
@@ -828,6 +981,7 @@ function bootPet(): void {
   /* Initial wiring */
   actor.hidden = !prefs.enabled;
   preloadPet(prefs.petId);
+  if (reduced) ensureStaticFrame(prefs.petId);
   syncControls();
   render(engine.getSnapshot());
   syncChrome();

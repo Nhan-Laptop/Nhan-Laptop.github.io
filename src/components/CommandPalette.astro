@@ -31,9 +31,9 @@ const routes = {
         data-cmdk-input
         type="search"
         role="combobox"
-        aria-expanded="true"
+        aria-expanded="false"
         aria-autocomplete="list"
-        aria-controls="cmdk-list"
+        aria-controls="cmd-results"
         autocomplete="off"
         spellcheck="false"
         placeholder="Search notes, sections, #tags, or >commands…"
@@ -44,14 +44,14 @@ const routes = {
     </div>
 
     <div class="cmd-scopes" role="tablist" aria-label="Search scope">
-      <button type="button" role="tab" class="cmd-scope is-active" data-cmdk-scope="all" aria-selected="true">All</button>
-      <button type="button" role="tab" class="cmd-scope" data-cmdk-scope="posts" aria-selected="false">Notes</button>
-      <button type="button" role="tab" class="cmd-scope" data-cmdk-scope="headings" aria-selected="false">Sections</button>
-      <button type="button" role="tab" class="cmd-scope" data-cmdk-scope="tags" aria-selected="false">Tags</button>
-      <button type="button" role="tab" class="cmd-scope" data-cmdk-scope="actions" aria-selected="false">Navigate</button>
+      <button type="button" role="tab" class="cmd-scope is-active" data-cmdk-scope="all" aria-selected="true" aria-controls="cmd-results">All</button>
+      <button type="button" role="tab" class="cmd-scope" data-cmdk-scope="posts" aria-selected="false" aria-controls="cmd-results">Notes</button>
+      <button type="button" role="tab" class="cmd-scope" data-cmdk-scope="headings" aria-selected="false" aria-controls="cmd-results">Sections</button>
+      <button type="button" role="tab" class="cmd-scope" data-cmdk-scope="tags" aria-selected="false" aria-controls="cmd-results">Tags</button>
+      <button type="button" role="tab" class="cmd-scope" data-cmdk-scope="actions" aria-selected="false" aria-controls="cmd-results">Navigate</button>
     </div>
 
-    <div id="cmdk-list" data-cmdk-list role="listbox" aria-label="Search results" class="cmd-results"></div>
+    <div id="cmd-results" data-cmdk-list role="listbox" aria-label="Search results" class="cmd-results"></div>
 
     <div class="cmd-foot">
       <span class="cmd-hints" aria-hidden="true">

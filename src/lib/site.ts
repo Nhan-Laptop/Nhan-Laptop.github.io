@@ -38,7 +38,7 @@ export const CATEGORIES: Record<CategoryKey, Category> = {
     key: 'writeup',
     label: 'Writeup',
     plural: 'Writeups',
-    blurb: 'CTF challenges, solved step by step — analysis, exploit and verification.',
+    blurb: 'CTF challenges, solved step by step: analysis, exploit and verification.',
     color: '#ffd093',
     href: url('/categories/writeup.html'),
   },

@@ -1,6 +1,7 @@
 /* Homepage: scroll-driven flight through the galaxy. */
-import Lenis from 'lenis';
-import type { Pose } from './galaxy/engine';
+import type { GalaxyEngine, Pose } from './galaxy/engine';
+import type Lenis from 'lenis';
+import { initMobileSky } from './mobile-sky';
 
 // One camera pose per chapter (data-chapter sections, in order).
 const POSES: Pose[] = [
@@ -14,24 +15,48 @@ const POSES: Pose[] = [
 
 const posterMode = new URLSearchParams(location.search).has('poster'); // scripts/render-poster.cjs
 const reduced = posterMode || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const isMobileSky = !posterMode && (window.innerWidth < 700 || (matchMedia('(pointer: coarse)').matches && window.innerWidth < 820));
 const canvas = document.querySelector<HTMLCanvasElement>('[data-galaxy]');
-const poster = document.querySelector<HTMLImageElement>('[data-poster]');
+const mobileSkyCanvas = document.querySelector<HTMLCanvasElement>('[data-mobile-sky]');
+const posterImg = document.querySelector<HTMLImageElement>('[data-poster]');
 const sections = [...document.querySelectorAll<HTMLElement>('[data-chapter]')];
 const rail = [...document.querySelectorAll<HTMLElement>('[data-rail]')];
+const hud = document.querySelector<HTMLElement>('[data-hud]');
 const hudChapter = document.querySelector<HTMLElement>('[data-hud-chapter]');
 const hudLabel = document.querySelector<HTMLElement>('[data-hud-label]');
 const hudDistance = document.querySelector<HTMLElement>('[data-hud-distance]');
 const hudHint = document.querySelector<HTMLElement>('[data-hud-hint]');
 const labels = rail.map((r) => r.getAttribute('aria-label') || '');
 
-/** Chapter i holds its pose for most of its height, then eases into i+1 near the end. */
-function scrollProgress(): number {
-  const mid = innerHeight * 0.55;
-  let p = 0;
+/* Cached chapter geometry — measured outside the scroll/rAF hot path. */
+let viewHeight = innerHeight;
+let docHeight = document.documentElement.scrollHeight;
+let chapterTops: number[] = [];
+let chapterHeights: number[] = [];
+
+function measureChapters() {
+  viewHeight = innerHeight;
+  docHeight = document.documentElement.scrollHeight;
+  chapterTops.length = sections.length;
+  chapterHeights.length = sections.length;
+  const y = window.scrollY;
   for (let i = 0; i < sections.length; i++) {
     const r = sections[i].getBoundingClientRect();
-    if (r.top <= mid) {
-      const f = Math.min(1, Math.max(0, (mid - r.top) / r.height));
+    chapterTops[i] = r.top + y;
+    chapterHeights[i] = r.height;
+  }
+}
+
+/** Chapter i holds its pose for most of its height, then eases into i+1 near the end. */
+function scrollProgress(): number {
+  const mid = viewHeight * 0.55;
+  const y = window.scrollY;
+  let p = 0;
+  for (let i = 0; i < sections.length; i++) {
+    const top = chapterTops[i] - y;
+    if (top <= mid) {
+      const height = chapterHeights[i] || 1;
+      const f = Math.min(1, Math.max(0, (mid - top) / height));
       const t = Math.min(1, Math.max(0, (f - 0.55) / 0.45));
       p = i + (i < sections.length - 1 ? t : 0);
     }
@@ -51,13 +76,39 @@ function updateChrome(p: number) {
   }
 }
 
-async function boot() {
+let lastFaded: boolean | null = null;
+function updateHudFade() {
+  if (!hud) return;
+  const faded = window.scrollY + viewHeight >= docHeight - 240;
+  if (faded !== lastFaded) {
+    lastFaded = faded;
+    hud.dataset.hudFaded = faded ? 'true' : 'false';
+  }
+}
+
+/* ---------------------------------------------------------------- lifecycle */
+
+let disposed = false;
+let engine: GalaxyEngine | null = null;
+let disposeMobileSky: (() => void) | null = null;
+let lenis: Lenis | null = null;
+let lastLyText = '';
+
+async function bootWebGL() {
   if (!canvas) return;
-  const { GalaxyEngine, webglAvailable } = await import('./galaxy/engine');
-  if (!webglAvailable()) return; // the poster stays
-  let engine: InstanceType<typeof GalaxyEngine>;
+  let mod: typeof import('./galaxy/engine');
   try {
-    engine = new GalaxyEngine(canvas, {
+    mod = await import('./galaxy/engine');
+  } catch (err) {
+    console.warn('Galaxy unavailable, keeping the poster.', err);
+    return;
+  }
+  if (disposed) return;
+  const { GalaxyEngine: Engine, webglAvailable } = mod;
+  if (!webglAvailable()) return; // the poster stays
+  let instance: GalaxyEngine;
+  try {
+    instance = new Engine(canvas, {
       poses: POSES,
       quality: posterMode ? 'high' : 'auto',
       preserveDrawingBuffer: posterMode,
@@ -65,70 +116,164 @@ async function boot() {
       interactive: true,
       spin: 0.012,
       onFrame: (e) => {
-        if (hudDistance) {
-          const ly = Math.round(e.camera.position.length() * 1000 / 100) * 100;
-          hudDistance.textContent = ly.toLocaleString('en-US');
+        const ly = Math.round((e.camera.position.length() * 1000) / 100) * 100;
+        if (!Number.isFinite(ly) || ly <= 0) return;
+        const text = ly.toLocaleString('en-US');
+        if (hudDistance && text !== lastLyText) {
+          lastLyText = text;
+          hudDistance.textContent = text;
         }
+        if (hud && hud.dataset.hudReady !== 'true') hud.dataset.hudReady = 'true';
       },
     });
   } catch (err) {
     console.warn('Galaxy unavailable, keeping the poster.', err);
     return;
   }
-  engine.progress = posterMode ? Number(new URLSearchParams(location.search).get('pose') || 0) : scrollProgress();
-  engine.renderOnce();
+  engine = instance;
+  instance.progress = posterMode ? Number(new URLSearchParams(location.search).get('pose') || 0) : scrollProgress();
+  instance.renderOnce();
   if (posterMode) {
-    for (let i = 0; i < 4; i++) engine.renderOnce();
+    for (let i = 0; i < 4; i++) instance.renderOnce();
     canvas.style.transition = 'none';
     canvas.style.opacity = '1';
     (window as any).__posterReady = true;
     return;
   }
   canvas.style.opacity = '1';
-  if (poster) setTimeout(() => (poster.style.opacity = '0'), 400);
+  if (posterImg) setTimeout(() => { posterImg.style.opacity = '0'; }, 400);
+  instance.start();
+}
 
-  if (reduced) {
-    // No continuous animation: redraw only when the reader scrolls to a new chapter.
-    let raf = 0;
-    addEventListener(
-      'scroll',
-      () => {
-        cancelAnimationFrame(raf);
-        raf = requestAnimationFrame(() => {
-          engine.progress = scrollProgress();
-          engine.renderOnce();
-        });
-      },
-      { passive: true },
-    );
-    addEventListener('resize', () => engine.renderOnce());
+async function boot() {
+  if (disposed) return;
+  if (posterMode) {
+    // scripts/render-poster.cjs always boots high-tier WebGL.
+    await bootWebGL();
     return;
   }
-
-  const io = new IntersectionObserver(([e]) => (e.isIntersecting ? engine.start() : engine.stop()));
-  io.observe(canvas);
-  engine.start();
-  const tick = () => {
-    engine.progress = scrollProgress();
-    requestAnimationFrame(tick);
-  };
-  tick();
+  if (reduced) {
+    // No Three.js, no Lenis: a static ethereal sky repaint only.
+    if (isMobileSky && mobileSkyCanvas) disposeMobileSky = initMobileSky(mobileSkyCanvas, { reduced: true });
+    return;
+  }
+  if (isMobileSky) {
+    // Mobile: lightweight Canvas 2D starlight over the portrait poster, native touch scrolling.
+    if (mobileSkyCanvas) disposeMobileSky = initMobileSky(mobileSkyCanvas, { reduced: false });
+    return;
+  }
+  await bootWebGL();
 }
 
-// Smooth, weighted scrolling makes the camera flight feel continuous.
-if (!reduced) {
-  const lenis = new Lenis({ duration: 1.15, easing: (t) => 1 - Math.pow(1 - t, 4), anchors: { offset: 0 } });
-  const raf = (time: number) => {
-    lenis.raf(time);
-    requestAnimationFrame(raf);
-  };
-  requestAnimationFrame(raf);
+/* Single desktop rAF loop: drives Lenis + engine.progress, paused when hidden. */
+const desktopLoop = !posterMode && !reduced && !isMobileSky;
+let scrollRaf = 0;
+
+function tick(time: number) {
+  scrollRaf = 0;
+  if (disposed || document.hidden || !desktopLoop) return;
+  lenis?.raf(time);
+  if (engine) engine.progress = scrollProgress();
+  scrollRaf = requestAnimationFrame(tick);
 }
 
-const chrome = () => updateChrome(scrollProgress());
-addEventListener('scroll', chrome, { passive: true });
-chrome();
+function startLoop() {
+  if (scrollRaf || disposed || document.hidden || !desktopLoop) return;
+  scrollRaf = requestAnimationFrame(tick);
+}
+
+function onLoopVisibility() {
+  if (document.hidden) {
+    if (scrollRaf) cancelAnimationFrame(scrollRaf);
+    scrollRaf = 0;
+  } else {
+    startLoop();
+  }
+}
+
+if (desktopLoop) {
+  void (async () => {
+    try {
+      const { default: LenisCtor } = await import('lenis');
+      if (disposed || !desktopLoop) return;
+      lenis = new LenisCtor({ duration: 1.15, easing: (t) => 1 - Math.pow(1 - t, 4), anchors: { offset: 0 } });
+    } catch (err) {
+      console.warn('Smooth scroll unavailable.', err);
+    }
+  })();
+  startLoop();
+  document.addEventListener('visibilitychange', onLoopVisibility);
+}
+
+/* ---------------------------------------------------------------- listeners */
+
+let measureRaf = 0;
+const onResize = () => {
+  if (measureRaf) return;
+  measureRaf = requestAnimationFrame(() => {
+    measureRaf = 0;
+    measureChapters();
+    updateChrome(scrollProgress());
+    updateHudFade();
+  });
+};
+const onScroll = () => {
+  updateChrome(scrollProgress());
+  updateHudFade();
+};
+const onLoad = () => {
+  measureChapters();
+  onScroll();
+};
+const onPageHide = (event: PageTransitionEvent) => {
+  if (event.persisted) {
+    if (scrollRaf) cancelAnimationFrame(scrollRaf);
+    scrollRaf = 0;
+    engine?.stop();
+    return;
+  }
+  disposed = true;
+  if (scrollRaf) cancelAnimationFrame(scrollRaf);
+  scrollRaf = 0;
+  if (measureRaf) cancelAnimationFrame(measureRaf);
+  measureRaf = 0;
+  removeEventListener('resize', onResize);
+  removeEventListener('scroll', onScroll);
+  removeEventListener('load', onLoad);
+  document.removeEventListener('visibilitychange', onLoopVisibility);
+  lenis?.destroy();
+  lenis = null;
+  engine?.dispose();
+  engine = null;
+  disposeMobileSky?.();
+  disposeMobileSky = null;
+};
+const onPageShow = (event: PageTransitionEvent) => {
+  if (!event.persisted || disposed) return;
+  measureChapters();
+  onScroll();
+  if (desktopLoop) {
+    startLoop();
+    engine?.start();
+  }
+};
+
+measureChapters();
+addEventListener('resize', onResize, { passive: true });
+addEventListener('scroll', onScroll, { passive: true });
+addEventListener('load', onLoad);
+addEventListener('pagehide', onPageHide);
+addEventListener('pageshow', onPageShow);
+onScroll();
+if (document.fonts?.ready) {
+  void document.fonts.ready.then(() => {
+    if (disposed) return;
+    measureChapters();
+    onScroll();
+  });
+}
 
 // Wait for first paint so the hero text animates in before the GPU work starts.
-if ('requestIdleCallback' in window) (window as any).requestIdleCallback(boot, { timeout: 900 });
-else setTimeout(boot, 200);
+if (posterMode) void boot();
+else if ('requestIdleCallback' in window) (window as any).requestIdleCallback(() => void boot(), { timeout: 600 });
+else setTimeout(() => void boot(), 200);

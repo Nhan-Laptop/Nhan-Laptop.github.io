@@ -10,6 +10,7 @@ const colors: Record<string, string> = raw.colors;
 const ARM: Record<string, number> = { learning: 0, writeup: 1, project: 2, life: 3 };
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const isMobile = window.innerWidth < 700 || (matchMedia('(pointer: coarse)').matches && window.innerWidth < 820);
 const canvas = document.querySelector<HTMLCanvasElement>('[data-galaxy]')!;
 const layer = document.querySelector<HTMLElement>('[data-markers]')!;
 const card = document.querySelector<HTMLElement>('[data-card]')!;
@@ -30,6 +31,10 @@ for (const [cat, items] of byCat) {
   });
 }
 
+let engine: GalaxyEngine | null = null;
+let current: Star | null = null;
+let lastFocusedMarker: HTMLButtonElement | null = null;
+
 /* Markers */
 const markers = posts.map((p) => {
   const b = document.createElement('button');
@@ -45,6 +50,7 @@ const markers = posts.map((p) => {
   layer.append(b);
   return { p, b, pos: positions.get(p.id)! };
 });
+const markerCache = markers.map(() => ({ show: false, x: 0, y: 0, scale: 0, z: 0 }));
 
 const hidden = new Set<string>();
 document.querySelectorAll<HTMLButtonElement>('[data-filter]').forEach((btn) => {
@@ -53,18 +59,26 @@ document.querySelectorAll<HTMLButtonElement>('[data-filter]').forEach((btn) => {
     const on = btn.getAttribute('aria-pressed') !== 'true';
     btn.setAttribute('aria-pressed', String(on));
     on ? hidden.delete(k) : hidden.add(k);
+    if (reduced) engine?.renderOnce();
   });
 });
 
-let engine: GalaxyEngine | null = null;
-let current: Star | null = null;
-
-function select(p: Star | null) {
+function select(p: Star | null, moveFocus = true) {
+  const hadCurrent = current !== null;
+  if (p) {
+    const marker = markers.find((m) => m.p === p)?.b;
+    if (marker) lastFocusedMarker = marker;
+  }
   current = p;
   markers.forEach((m) => m.b.toggleAttribute('data-selected', m.p === p));
   if (!p) {
     card.hidden = true;
     engine?.focus(null);
+    if (reduced) engine?.renderOnce();
+    if (hadCurrent && moveFocus && lastFocusedMarker?.isConnected) {
+      lastFocusedMarker.focus({ preventScroll: true });
+    }
+    lastFocusedMarker = null;
     return;
   }
   const cat = card.querySelector<HTMLElement>('[data-card-cat]')!;
@@ -79,7 +93,9 @@ function select(p: Star | null) {
   card.querySelector('[data-card-meta]')!.textContent = `${p.d} · ${p.m} min${p.g.length ? ' · #' + p.g.slice(0, 3).join(' #') : ''}`;
   card.querySelector<HTMLAnchorElement>('[data-card-link]')!.href = p.h;
   card.hidden = false;
+  if (moveFocus) card.querySelector<HTMLButtonElement>('[data-card-close]')?.focus({ preventScroll: true });
   engine?.focus(positions.get(p.id)!, 24);
+  if (reduced) engine?.renderOnce();
 }
 card.querySelector('[data-card-close]')?.addEventListener('click', () => select(null));
 addEventListener('keydown', (e) => {
@@ -101,26 +117,41 @@ if (!webglAvailable()) {
   setList(true);
 } else {
   const tmp = new THREE.Vector3();
+  const renderMarkers = (e: GalaxyEngine) => {
+    for (let i = 0; i < markers.length; i++) {
+      const m = markers[i];
+      const c = markerCache[i];
+      const s = e.project(m.pos, tmp);
+      const show = s.visible && !hidden.has(m.p.c);
+      if (show !== c.show) {
+        c.show = show;
+        m.b.style.display = show ? '' : 'none';
+      }
+      if (!show) continue;
+      const near = Math.max(0, Math.min(1, 1 - (s.depth - 20) / 140));
+      const scale = 0.75 + near * 0.5;
+      const z = 1000 - Math.round(s.depth);
+      if (Math.abs(s.x - c.x) >= 0.25 || Math.abs(s.y - c.y) >= 0.25 || Math.abs(scale - c.scale) >= 0.01 || z !== c.z) {
+        c.x = s.x;
+        c.y = s.y;
+        c.scale = scale;
+        c.z = z;
+        m.b.style.transform = `translate3d(${s.x}px, ${s.y}px, 0)`;
+        m.b.style.setProperty('--s', scale.toFixed(3));
+        m.b.style.zIndex = String(z);
+      }
+    }
+  };
   engine = new GalaxyEngine(canvas, {
     poses: [{ target: [0, 0, 0], dist: 105, azimuth: 0.3, elevation: 0.95 }],
+    quality: reduced || isMobile ? 'low' : 'auto',
     reducedMotion: reduced,
-    interactive: true,
-    zoom: true,
+    interactive: !reduced,
+    zoom: !reduced,
     spin: 0.004,
-    onFrame: (e) => {
-      for (const m of markers) {
-        const s = e.project(m.pos, tmp);
-        const show = s.visible && !hidden.has(m.p.c);
-        m.b.style.display = show ? '' : 'none';
-        if (!show) continue;
-        const near = Math.max(0, Math.min(1, 1 - (s.depth - 20) / 140));
-        m.b.style.transform = `translate3d(${s.x}px, ${s.y}px, 0) scale(${0.75 + near * 0.5})`;
-        m.b.style.zIndex = String(1000 - Math.round(s.depth));
-      }
-    },
+    onFrame: (e) => renderMarkers(e),
   });
   canvas.style.opacity = '1';
-  engine.start();
   document.querySelectorAll<HTMLButtonElement>('[data-zoom]').forEach((b) =>
     b.addEventListener('click', () => {
       const z = b.dataset.zoom;
@@ -130,10 +161,40 @@ if (!webglAvailable()) {
         engine!.resetView();
         select(null);
       }
+      if (reduced) engine?.renderOnce();
     }),
   );
+  if (reduced) {
+    // Render on demand only: zero continuous WebGL rAF loops under reduced motion.
+    engine.renderOnce();
+    let resizeRaf = 0;
+    addEventListener(
+      'resize',
+      () => {
+        if (resizeRaf) return;
+        resizeRaf = requestAnimationFrame(() => {
+          resizeRaf = 0;
+          engine?.renderOnce();
+        });
+      },
+      { passive: true },
+    );
+  } else {
+    engine.start();
+  }
+  addEventListener('pagehide', (event) => {
+    if (event.persisted) {
+      engine?.stop();
+    } else {
+      engine?.dispose();
+      engine = null;
+    }
+  });
+  addEventListener('pageshow', (event) => {
+    if (event.persisted && engine && !reduced) engine.start();
+  });
   // Deep link: /universe.html#ctf/writeup-x
   const fromHash = decodeURIComponent(location.hash.slice(1));
   const target = posts.find((p) => p.id === fromHash);
-  if (target) setTimeout(() => select(target), 600);
+  if (target) setTimeout(() => select(target, false), 600);
 }

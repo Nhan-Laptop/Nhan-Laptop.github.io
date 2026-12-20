@@ -41,6 +41,7 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
     caret-color: var(--color-star);
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -113,24 +114,33 @@
   }
 
   .glass {
-    background: linear-gradient(168deg, rgb(14 18 34 / 0.88) 0%, rgb(7 9 18 / 0.92) 100%);
+    background: linear-gradient(168deg, rgb(14 18 34 / 0.80) 0%, rgb(6 9 18 / 0.88) 100%);
     border: 1px solid var(--color-line);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.1),
-      0 24px 64px -20px rgb(0 0 0 / 0.78),
-      0 6px 20px -6px rgb(0 0 0 / 0.45);
-    backdrop-filter: blur(22px) saturate(145%);
-    -webkit-backdrop-filter: blur(22px) saturate(145%);
+      inset 0 1px 0 rgb(255 255 255 / 0.09),
+      0 20px 56px -20px rgb(0 0 0 / 0.72);
+    backdrop-filter: blur(14px) saturate(135%);
+    -webkit-backdrop-filter: blur(14px) saturate(135%);
   }
 
-  .glass-dock {
-    background: linear-gradient(180deg, rgb(12 16 30 / 0.9), rgb(6 8 17 / 0.94));
-    border: 1px solid var(--color-line-strong);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.12),
-      0 24px 60px -16px rgb(0 0 0 / 0.82);
-    backdrop-filter: blur(24px) saturate(150%);
-    -webkit-backdrop-filter: blur(24px) saturate(150%);
+  .cosmic-scrim {
+    position: relative;
+    isolation: isolate;
+    text-shadow: 0 2px 22px rgb(2 3 9 / 0.85);
+  }
+  .cosmic-scrim::before {
+    content: '';
+    position: absolute;
+    inset: -48px -64px;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(
+      closest-side at 50% 50%,
+      rgb(2 3 9 / 0.84) 0%,
+      rgb(2 3 9 / 0.62) 48%,
+      rgb(2 3 9 / 0.26) 76%,
+      rgb(2 3 9 / 0) 100%
+    );
   }
 
   .glass-lift {
@@ -150,13 +160,29 @@
   }
 
   .hud-pill {
-    background: rgb(6 8 18 / 0.82);
+    background: rgb(6 9 19 / 0.82);
     border: 1px solid var(--color-line);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.08),
       0 10px 28px -8px rgb(0 0 0 / 0.72);
-    backdrop-filter: blur(14px) saturate(140%);
-    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    backdrop-filter: blur(12px) saturate(130%);
+    -webkit-backdrop-filter: blur(12px) saturate(130%);
+  }
+
+  [data-hud] {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 420ms ease,
+      visibility 420ms ease;
+  }
+  html.js [data-hud][data-hud-ready='true'] {
+    opacity: 1;
+    visibility: visible;
+  }
+  html.js [data-hud][data-hud-faded='true'] {
+    opacity: 0;
+    pointer-events: none;
   }
 
   .eyebrow {
@@ -189,7 +215,6 @@
       border-color 0.3s,
       box-shadow 0.3s,
       color 0.3s;
-    will-change: transform;
   }
   .btn:active {
     transform: scale(0.97);
@@ -240,13 +265,19 @@
     border-color: var(--color-line-strong);
     background: rgb(20 26 46 / 0.88);
   }
-  .chip[aria-pressed='true'] {
+  .chip[aria-pressed='true'],
+  .chip[aria-current='page'],
+  a.chip[aria-pressed='true']:hover,
+  a.chip[aria-current='page']:hover,
+  button.chip[aria-pressed='true']:hover {
     background: var(--color-ink);
     color: var(--color-void);
     border-color: var(--color-ink);
   }
-  .chip[aria-pressed='true'] span {
-    color: rgb(2 3 9 / 0.65);
+  .chip[aria-pressed='true'] .chip-count,
+  .chip[aria-current='page'] .chip-count {
+    color: rgb(2 3 9 / 0.86);
+    opacity: 1;
   }
 
   .chip-toggle,
@@ -256,6 +287,7 @@
     border-color: var(--color-line-strong);
   }
   .chip-toggle[aria-pressed='false'] {
+    background: rgb(6 9 19 / 0.82);
     color: var(--color-dim);
     border-color: var(--color-line);
     text-decoration: line-through;
@@ -278,7 +310,7 @@
   /* Reveal-on-scroll; JS adds .is-in. Without JS everything is visible. */
   .js [data-reveal] {
     opacity: 0;
-    transform: translate3d(0, 28px, 0);
+    transform: translate3d(0, 16px, 0);
     transition:
       opacity 1s var(--ease-out-expo),
       transform 1.2s var(--ease-out-expo);
@@ -292,18 +324,24 @@
     display: inline-block;
     overflow: clip;
     vertical-align: bottom;
-    padding-bottom: 0.08em;
-    margin-bottom: -0.08em;
+    padding-bottom: 0.14em;
+    margin-bottom: -0.14em;
   }
   .js .split-word > span {
     display: inline-block;
-    transform: translate3d(0, 105%, 0);
-    transition: transform 1.3s var(--ease-out-expo);
+    padding-bottom: 0.14em;
+    margin-bottom: -0.14em;
+    transform: translate3d(0, 18px, 0);
+    opacity: 0;
+    transition:
+      transform 1.3s var(--ease-out-expo),
+      opacity 0.9s var(--ease-out-expo);
     transition-delay: calc(var(--w, 0) * 55ms + 120ms);
   }
   .js .is-in .split-word > span,
   .js .split-word.is-in > span {
     transform: none;
+    opacity: 1;
   }
 
   .link-underline {
@@ -366,39 +404,40 @@
   }
 }
 
-/* Universe map markers */
+/* Universe map markers: fixed 44x44 touch hit box; inner ::before dot scales by depth (--s) */
 .star-marker {
   position: absolute;
   left: 0;
   top: 0;
-  width: 28px;
-  height: 28px;
-  margin: -14px 0 0 -14px;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
   border-radius: 50%;
   pointer-events: auto;
   cursor: pointer;
-  will-change: transform;
+  background: transparent;
 }
 .star-marker::before,
 .star-marker::after {
   content: '';
   position: absolute;
-  inset: 50%;
+  top: 50%;
+  left: 50%;
   border-radius: 50%;
 }
 .star-marker::before {
-  width: 8px;
-  height: 8px;
-  margin: -4px;
-  background: #fff;
-  box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--c) 70%, transparent),
-    0 0 18px 4px var(--c);
+  width: 28px;
+  height: 28px;
+  transform: translate(-50%, -50%) scale(var(--s, 1));
+  background:
+    radial-gradient(circle at 50% 50%, #fff 0 2px, color-mix(in srgb, var(--c) 70%, transparent) 2px 4px, transparent 4.5px),
+    radial-gradient(circle, color-mix(in srgb, var(--c) 45%, transparent) 0%, transparent 62%);
+  filter: drop-shadow(0 0 8px var(--c));
 }
 .star-marker::after {
   width: 26px;
   height: 26px;
-  margin: -13px;
+  margin: -13px 0 0 -13px;
   border: 1px solid color-mix(in srgb, var(--c) 60%, transparent);
   opacity: 0;
   transform: scale(0.6);
@@ -455,7 +494,6 @@
    Star Atlas Command Palette (⌘K / /)
    ========================================================================== */
 .cmd-palette {
-  --cmd-accent: var(--color-nebula);
   margin: clamp(2.5rem, 11vh, 7.5rem) auto auto;
   padding: 0;
   width: min(42rem, calc(100% - 1.5rem));
@@ -475,6 +513,7 @@
   -webkit-backdrop-filter: blur(12px) saturate(130%);
 }
 .cmd-shell {
+  --cmd-accent: var(--color-nebula);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -538,8 +577,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 2.25rem;
+  height: 2rem;
+  min-width: 2.25rem;
+  min-height: 2rem;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -558,13 +599,16 @@
 .cmd-esc {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  min-height: 2rem;
   padding: 0.25rem 0.55rem;
   border: 1px solid var(--color-line);
   border-radius: 999px;
   background: rgb(2 3 9 / 0.55);
   color: var(--color-dim);
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   line-height: 1.2;
   cursor: pointer;
   transition:
@@ -733,14 +777,14 @@
   gap: 0.125rem 0.5rem;
   margin-top: 0.15rem;
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: var(--color-dim);
 }
 .cmd-item-meta {
   padding-top: 0.18rem;
   color: var(--color-dim);
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-variant-numeric: lining-nums tabular-nums;
   white-space: nowrap;
 }
@@ -796,7 +840,7 @@
   background: rgb(2 3 9 / 0.58);
   color: var(--color-dim);
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
 }
 .cmd-hints {
   display: flex;
@@ -816,7 +860,7 @@
   background: rgb(255 255 255 / 0.04);
   color: var(--color-mist);
   font: inherit;
-  font-size: 0.625rem;
+  font-size: 0.75rem;
 }
 .cmd-status {
   margin-left: auto;

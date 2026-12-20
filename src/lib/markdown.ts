@@ -85,11 +85,124 @@ export function stripMetadataLines(markdown: string): string {
     .replace(/\n{3,}/g, '\n\n');
 }
 
+const MATH_SYMBOLS: Record<string, string> = {
+  '\\rightarrow': '→',
+  '\\leftarrow': '←',
+  '\\leftrightarrow': '↔',
+  '\\gets': '←',
+  '\\to': '→',
+  '\\bullet': '·',
+  '\\cdot': '·',
+  '\\times': '×',
+  '\\oplus': '⊕',
+  '\\otimes': '⊗',
+  '\\equiv': '≡',
+  '\\leq': '≤',
+  '\\geq': '≥',
+  '\\neq': '≠',
+  '\\le': '≤',
+  '\\ge': '≥',
+  '\\ne': '≠',
+  '\\in': '∈',
+  '\\notin': '∉',
+  '\\subset': '⊂',
+  '\\supset': '⊃',
+  '\\approx': '≈',
+  '\\sim': '∼',
+  '\\propto': '∝',
+  '\\infty': '∞',
+  '\\sum': 'Σ',
+  '\\prod': 'Π',
+  '\\partial': '∂',
+  '\\nabla': '∇',
+  '\\forall': '∀',
+  '\\exists': '∃',
+  '\\ldots': '…',
+  '\\cdots': '…',
+  '\\dots': '…',
+  '\\mod': ' mod ',
+  '\\bmod': ' mod ',
+  '\\pmod': ' mod ',
+  '\\alpha': 'α',
+  '\\beta': 'β',
+  '\\gamma': 'γ',
+  '\\delta': 'δ',
+  '\\epsilon': 'ε',
+  '\\varepsilon': 'ε',
+  '\\zeta': 'ζ',
+  '\\eta': 'η',
+  '\\theta': 'θ',
+  '\\lambda': 'λ',
+  '\\mu': 'μ',
+  '\\nu': 'ν',
+  '\\xi': 'ξ',
+  '\\pi': 'π',
+  '\\rho': 'ρ',
+  '\\sigma': 'σ',
+  '\\tau': 'τ',
+  '\\phi': 'φ',
+  '\\varphi': 'φ',
+  '\\chi': 'χ',
+  '\\psi': 'ψ',
+  '\\omega': 'ω',
+  '\\Gamma': 'Γ',
+  '\\Delta': 'Δ',
+  '\\Lambda': 'Λ',
+  '\\Sigma': 'Σ',
+  '\\Phi': 'Φ',
+  '\\Psi': 'Ψ',
+  '\\Omega': 'Ω',
+};
+
+const MATH_SYMBOL_RE = new RegExp(
+  `(?:${Object.keys(MATH_SYMBOLS)
+    .sort((a, b) => b.length - a.length)
+    .map((key) => key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('|')})(?![A-Za-z])`,
+  'g',
+);
+
+/** Turns a small LaTeX fragment into readable plain text (never emits raw TeX). */
+function mathToText(expr: string): string {
+  return expr
+    .replace(/\\(?:left|right|big|Big|bigg|Bigg|displaystyle|textstyle)\b/g, ' ')
+    .replace(/\\(?:mathbb|mathcal|mathfrak|mathscr|mathsf|mathtt|mathbf|mathrm|mathit|text|textbf|operatorname)\s*\{([^{}]*)\}/g, '$1')
+    .replace(/\\(?:mathbb|mathcal|mathfrak|mathscr|mathsf|mathtt|mathbf|mathrm|mathit|text|textbf|operatorname)\b/g, ' ')
+    .replace(/\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '$1/$2')
+    .replace(MATH_SYMBOL_RE, (cmd) => MATH_SYMBOLS[cmd] ?? ' ')
+    .replace(/\\(?:quad|qquad|,|;|:|!|\s)/g, ' ')
+    .replace(/\\[A-Za-z]+\*?/g, ' ')
+    .replace(/[{}]/g, '')
+    .replace(/\\/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function hasMeaningfulText(line: string): boolean {
+  const stripped = line
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/https?:\/\/\S+|www\.\S+/gi, ' ')
+    .replace(/[*_`~|>#-]/g, ' ')
+    .trim();
+  if (!/[\p{L}\p{N}]/u.test(stripped)) return false;
+  if (/^(?:category|date|tags|summary)\s*:/i.test(stripped)) return false;
+  return true;
+}
+
 export function extractDescription(markdown: string): string {
-  const text = markdown
+  let text = stripMetadataLines(markdown)
     .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/<details>[\s\S]*?<\/details>/gi, ' ')
-    .replace(/<summary>[\s\S]*?<\/summary>/gi, ' ');
+    .replace(/<details[\s\S]*?<\/details>/gi, ' ')
+    .replace(/<summary>[\s\S]*?<\/summary>/gi, ' ')
+    .replace(/^\s*:::[^\n]*$/gm, ' ')
+    .replace(/\$\$[\s\S]*?\$\$/g, ' ')
+    .replace(/\\\[[\s\S]*?\\\]/g, ' ');
+
+  text = text
+    .replace(/\\\(([\s\S]*?)\\\)/g, (_, expr: string) => ` ${mathToText(expr)} `)
+    .replace(/\$([^$\n]+)\$/g, (_, expr: string) => ` ${mathToText(expr)} `)
+    .replace(/\$/g, ' ');
+
   const paragraph: string[] = [];
   for (const line of text.split('\n')) {
     const t = line.trim();
@@ -97,18 +210,40 @@ export function extractDescription(markdown: string): string {
       if (paragraph.length) break;
       continue;
     }
-    if (/^(#|>|!\[|\$\$|[-*+]\s+|\d+\.\s+|`|<)/.test(t) || /^(\*\*)?Tags:/i.test(t)) continue;
+    if (/^(#|>|!\[|\$\$|[-*+]\s+|\d+\.\s+|`|<|:::|\[[^\]]+\]:)/.test(t)) continue;
+    if (/^(\*\*)?(Tags|Date|Summary):/i.test(t)) continue;
+    if (/^[-*_=]{3,}$/.test(t)) continue;
+    if (!hasMeaningfulText(t)) continue;
+    if (t.endsWith(':') && t.length < 60) {
+      if (paragraph.length) break;
+      continue;
+    }
     paragraph.push(t);
     if (paragraph.join(' ').length >= 180) break;
   }
-  const description = paragraph
+
+  let description = paragraph
     .join(' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/[*_`]/g, '')
+    .replace(/[*_`~]/g, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\\[A-Za-z]+\*?/g, ' ')
+    .replace(/\$+/g, ' ')
+    .replace(/\.{3,}/g, '…')
+    .replace(/…+/g, '…')
+    .replace(/[!?]{2,}/g, '')
+    .replace(/\s+([,.;:!?…])/g, '$1')
     .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[:\s]+$/, '')
     .trim();
+
   if (!description) return '';
-  return description.length > 220 ? `${description.slice(0, 217)}…` : description;
+  if (description.length > 200) {
+    description = `${description.slice(0, 199).replace(/[\s,;:.–-]+$/, '')}…`;
+  }
+  return description;
 }
 
 /* ------------------------------------------------------------------ HackMD */

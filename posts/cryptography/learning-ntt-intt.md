@@ -1,3 +1,7 @@
+---
+summary: "Ghi chú về NTT/INTT: biến đổi Fourier trên vành hữu hạn, tích chập vòng, chọn modulus và thuật toán Cooley-Tukey/Gentleman-Sande."
+---
+
 # NTT/INTT - The Number Theoretic Transform
 
 > Nhan_laptop|

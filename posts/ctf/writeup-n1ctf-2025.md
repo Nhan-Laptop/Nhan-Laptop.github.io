@@ -1,3 +1,7 @@
+---
+summary: "Writeup N1CTF 2025: khai thác EJS template injection ở challenge Web eezzjs và giải hai challenge Crypto n1^3, n1fhe."
+---
+
 # N1CTF 2025
 
 ![image](https://hackmd.io/_uploads/HJeok-klbe.png)

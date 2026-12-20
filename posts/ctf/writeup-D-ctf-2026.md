@@ -1,6 +1,6 @@
 ---
 date: 2026-09-19
-summary: .
+summary: "Writeup Power with Errors tại D-CTF 2026: khử nhiễu lũy thừa ma trận bằng giao hoán và lattice CVP/Kannan embedding để giải mã flag."
 tags:
   - crypto
   - cvp

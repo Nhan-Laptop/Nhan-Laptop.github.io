@@ -1,3 +1,7 @@
+---
+summary: "Ghi chú cách dự đoán và khôi phục trạng thái PRNG trong Python (Mersenne Twister), JavaScript, C/C++, Go và Bash."
+---
+
 # Breaking Random
 
 > Nhan_laptop |

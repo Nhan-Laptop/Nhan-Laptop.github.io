@@ -1,3 +1,7 @@
+---
+summary: "Writeup CoCo tại WannaGame ChampionShip 2025: đưa đường cong bậc ba trong không gian 4D về Weierstrass và giải logarit rời rạc bằng Pohlig-Hellman."
+---
+
 # WannaGame ChampionShip 2025
 
 > YEUEMTRANG |

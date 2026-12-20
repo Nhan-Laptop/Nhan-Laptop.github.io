@@ -1,6 +1,6 @@
 ---
 date: 2026-07-13
-summary: A short travel diary from my first onsite CTF final in Singapore, with memories from Grey Cat The Flag Finals 2026.
+summary: Singapore travel and photo diary from Grey Cat The Flag Finals 2026: food, city sights, and memories from my first onsite CTF final.
 tags:
   - life
   - ctf

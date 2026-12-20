@@ -1,3 +1,7 @@
+---
+summary: "Ghi chú trực quan về Homomorphic Encryption và BFV: đồng cấu nhóm, batching SIMD, NTT và cách dùng TenSEAL/SEALAPI."
+---
+
 # Homomorphic Encryption (HE) & BFV — A Practical, Visual Guide (with TenSEAL/SEALAPI)
 
 > Nhan_laptop|

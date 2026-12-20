@@ -27,7 +27,7 @@ const tags = [...new Set(posts.flatMap((p) => p.tags))].sort();
     <nav aria-label="Other categories" class="mt-8 flex flex-wrap gap-2" data-reveal style="--i:3">
       {
         CATEGORY_ORDER.map((k) => (
-          <a class="chip" href={CATEGORIES[k].href} aria-current={k === key ? 'page' : undefined} aria-pressed={k === key ? 'true' : undefined}>
+          <a class="chip" href={CATEGORIES[k].href} aria-current={k === key ? 'page' : undefined}>
             {CATEGORIES[k].plural}
           </a>
         ))

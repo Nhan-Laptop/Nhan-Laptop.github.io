@@ -24,49 +24,70 @@ if (links.size) {
     let id = headings[0]?.id || '';
     for (const h of headings) if (h.getBoundingClientRect().top < innerHeight * 0.3) id = h.id;
     if (id === current) return;
-    links.get(current)?.removeAttribute('data-active');
-    links.get(id)?.setAttribute('data-active', '');
+    const previous = links.get(current);
+    previous?.removeAttribute('data-active');
+    previous?.removeAttribute('aria-current');
+    const next = links.get(id);
+    next?.setAttribute('data-active', '');
+    next?.setAttribute('aria-current', 'location');
     current = id;
   };
   addEventListener('scroll', spy, { passive: true });
   spy();
 }
 
-/* Code blocks: language label + copy button */
-article?.querySelectorAll('pre > code').forEach((code) => {
-  const pre = code.parentElement!;
-  const lang = [...code.classList].find((c) => c.startsWith('language-'))?.slice(9) || 'text';
-  const bar = document.createElement('div');
-  bar.className = 'code-bar';
-  const label = document.createElement('span');
-  label.textContent = lang;
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'code-copy';
-  btn.textContent = 'Copy';
-  btn.setAttribute('aria-label', `Copy ${lang} code`);
-  btn.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(code.textContent || '');
-      btn.textContent = 'Copied';
-      btn.setAttribute('data-copied', '');
-      setTimeout(() => {
-        btn.textContent = 'Copy';
-        btn.removeAttribute('data-copied');
-      }, 1600);
-    } catch {
-      btn.textContent = 'Press ⌘C';
-    }
-  });
-  bar.append(label, btn);
-  pre.prepend(bar);
-});
+/* Code blocks: language label + copy button + polite live announcement */
+if (article) {
+  const copyStatus = document.createElement('span');
+  copyStatus.className = 'sr-only';
+  copyStatus.setAttribute('role', 'status');
+  copyStatus.setAttribute('aria-live', 'polite');
+  copyStatus.setAttribute('data-copy-status', '');
+  document.body.append(copyStatus);
 
-/* Image lightbox */
+  article.querySelectorAll('pre > code').forEach((code) => {
+    const pre = code.parentElement!;
+    const lang = [...code.classList].find((c) => c.startsWith('language-'))?.slice(9) || 'text';
+    const bar = document.createElement('div');
+    bar.className = 'code-bar';
+    const label = document.createElement('span');
+    label.textContent = lang;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'code-copy';
+    btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', `Copy ${lang} code`);
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(code.textContent || '');
+        btn.textContent = 'Copied';
+        btn.setAttribute('data-copied', '');
+        copyStatus.textContent = '';
+        setTimeout(() => {
+          copyStatus.textContent = 'Code copied';
+        }, 30);
+        setTimeout(() => {
+          btn.textContent = 'Copy';
+          btn.removeAttribute('data-copied');
+          copyStatus.textContent = '';
+        }, 1600);
+      } catch {
+        btn.textContent = 'Press ⌘C';
+      }
+    });
+    bar.append(label, btn);
+    pre.prepend(bar);
+  });
+}
+
+/* Image lightbox: keyboard-operable, labelled dialog with close button and focus return */
 const box = document.querySelector<HTMLDialogElement>('[data-lightbox]');
-article?.addEventListener('click', (e) => {
-  const img = (e.target as HTMLElement).closest('img');
-  if (!img || !box || img.closest('a')) return;
+const boxClose = box?.querySelector<HTMLButtonElement>('[data-lightbox-close]');
+let lastTrigger: HTMLElement | null = null;
+
+function openLightbox(img: HTMLImageElement) {
+  if (!box) return;
+  lastTrigger = img;
   let boxImg = box.querySelector('img');
   if (!boxImg) {
     boxImg = document.createElement('img');
@@ -74,7 +95,40 @@ article?.addEventListener('click', (e) => {
     box.append(boxImg);
   }
   boxImg.src = img.currentSrc || img.src;
-  boxImg.alt = img.alt;
+  boxImg.alt = img.alt || '';
   box.showModal();
+}
+
+article?.querySelectorAll<HTMLImageElement>('img').forEach((img) => {
+  if (img.closest('a')) return;
+  img.tabIndex = 0;
+  img.setAttribute('role', 'button');
+  img.setAttribute('aria-haspopup', 'dialog');
+  if (!img.hasAttribute('aria-label')) {
+    img.setAttribute('aria-label', img.alt ? `Zoom image: ${img.alt}` : 'Zoom image');
+  }
+  img.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      openLightbox(img);
+    }
+  });
 });
-box?.addEventListener('click', () => box.close());
+
+article?.addEventListener('click', (e) => {
+  const img = (e.target as HTMLElement).closest('img');
+  if (!img || !box || img.closest('a')) return;
+  openLightbox(img as HTMLImageElement);
+});
+
+boxClose?.addEventListener('click', () => box?.close());
+
+box?.addEventListener('click', (event) => {
+  if (event.target === box) box.close();
+});
+
+box?.addEventListener('close', () => {
+  const trigger = lastTrigger;
+  lastTrigger = null;
+  if (trigger && trigger.isConnected) trigger.focus();
+});

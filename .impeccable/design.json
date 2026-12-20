@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-20T22:55:00+07:00",
+  "title": "Design System: Nhan Security Log — Ethereal Deep-Space Observatory",
+  "extensions": {
+    "colorMeta": {
+      "void": { "role": "neutral", "displayName": "Obsidian Void", "canonical": "#020309", "tonalRamp": ["#020309", "#060913", "#0c1020", "#12172c", "#1d2440", "#3a4366", "#8c96b8", "#f4f6fc"] },
+      "star": { "role": "primary", "displayName": "Starlight Gold", "canonical": "#ffd093", "tonalRamp": ["#2d2112", "#4d381d", "#73552b", "#9e763c", "#cfa05b", "#ffd093", "#ffe4be", "#fff5e6"] },
+      "nebula": { "role": "secondary", "displayName": "Nebula Periwinkle", "canonical": "#b0c0ff", "tonalRamp": ["#161c38", "#25305e", "#3a4a8c", "#586dc0", "#8296eb", "#b0c0ff", "#d4ddff", "#eef1ff"] },
+      "aurora": { "role": "tertiary", "displayName": "Aurora Mint", "canonical": "#88f2c8", "tonalRamp": ["#0f2c22", "#184a38", "#257055", "#399b78", "#5cc9a1", "#88f2c8", "#bcf8e0", "#e8fdf5"] },
+      "rose": { "role": "tertiary", "displayName": "Dust Rose", "canonical": "#ffa6c0", "tonalRamp": ["#331420", "#592337", "#853653", "#b34d72", "#df769b", "#ffa6c0", "#ffccd9", "#ffedf2"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display Hero H1", "purpose": "Homepage opening statement only." },
+      "headline": { "displayName": "Chapter Headline H2", "purpose": "Unified chapter headings across homepage and archive surfaces." },
+      "editorial-accent": { "displayName": "Editorial Accent", "purpose": "Sparing italic serif contrast on key English phrases." },
+      "body": { "displayName": "Long-Form Body", "purpose": "Bilingual Vietnamese and English reading prose capped at 65–75ch." },
+      "mono-label": { "displayName": "Observatory Telemetry & Code", "purpose": "Code blocks, dates, tags, and HUD coordinates at >= 12px." }
+    },
+    "shadows": [
+      { "name": "observatory-glass", "value": "inset 0 1px 0 rgb(255 255 255 / 0.09), 0 20px 56px -20px rgb(0 0 0 / 0.72)", "purpose": "Tinted astronomical glass cards floating over starlight." },
+      { "name": "instrument-pill", "value": "inset 0 1px 0 rgb(255 255 255 / 0.08), 0 10px 26px -8px rgb(0 0 0 / 0.68)", "purpose": "Compact floating HUD pills and header controls." }
+    ],
+    "motion": [
+      { "name": "ease-out-expo", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Gentle decelerated reveals and hover lifts." },
+      { "name": "ease-in-out-quint", "value": "cubic-bezier(0.83, 0, 0.17, 1)", "purpose": "Camera transitions and smooth state shifts." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "dock-wide", "value": "1420px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "High-contrast Starlight Ink primary CTA.",
+      "html": "<a class=\"ds-btn-primary\" href=\"#\">Read my notes</a>",
+      "css": ".ds-btn-primary { display:inline-flex; align-items:center; gap:8px; height:48px; padding:0 22px; border-radius:9999px; background:var(--color-ink,#f4f6fc); color:var(--color-void,#020309); font-weight:500; font-size:15px; text-decoration:none; transition:transform 220ms cubic-bezier(0.16,1,0.3,1), opacity 180ms ease; } .ds-btn-primary:hover { transform:translateY(-1px); opacity:0.94; } .ds-btn-primary:focus-visible { outline:2px solid var(--color-star,#ffd093); outline-offset:3px; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Translucent void secondary action over starfield.",
+      "html": "<a class=\"ds-btn-ghost\" href=\"#\">Explore the universe</a>",
+      "css": ".ds-btn-ghost { display:inline-flex; align-items:center; gap:8px; height:48px; padding:0 22px; border-radius:9999px; background:rgb(8 11 22 / 0.72); border:1px solid var(--color-line-strong,rgb(224 232 255 / 0.24)); color:var(--color-ink,#f4f6fc); font-weight:500; font-size:15px; text-decoration:none; backdrop-filter:blur(12px); transition:border-color 180ms ease, background-color 180ms ease; } .ds-btn-ghost:hover { background:var(--color-panel-raised,#12172c); border-color:var(--color-star,#ffd093); } .ds-btn-ghost:focus-visible { outline:2px solid var(--color-star,#ffd093); outline-offset:3px; }"
+    },
+    {
+      "name": "Observatory Glass Card",
+      "kind": "card",
+      "refersTo": "observatory-glass",
+      "description": "Lightly frosted astronomical container that lets starlight breathe.",
+      "html": "<div class=\"ds-glass\"><h3>Latest notes</h3><p>Long-form cryptography and security writeups.</p></div>",
+      "css": ".ds-glass { background:linear-gradient(168deg, rgb(14 18 34 / 0.80) 0%, rgb(6 9 18 / 0.88) 100%); border:1px solid var(--color-line,rgb(224 232 255 / 0.12)); border-radius:28px; padding:28px; color:var(--color-ink,#f4f6fc); backdrop-filter:blur(14px) saturate(135%); box-shadow:inset 0 1px 0 rgb(255 255 255 / 0.09), 0 20px 56px -20px rgb(0 0 0 / 0.72); }"
+    },
+    {
+      "name": "Topic Filter Chip",
+      "kind": "chip",
+      "refersTo": "chip-default",
+      "description": "Accessible filter pill with high-contrast active state.",
+      "html": "<button class=\"ds-chip\" aria-pressed=\"true\">Learning notes <span class=\"ds-chip-count\">15</span></button>",
+      "css": ".ds-chip { display:inline-flex; align-items:center; gap:8px; min-height:36px; padding:0 14px; border-radius:9999px; border:1px solid var(--color-line-strong,rgb(224 232 255 / 0.24)); background:rgb(12 16 32 / 0.72); color:var(--color-mist,#bcc4d8); font-size:13px; cursor:pointer; } .ds-chip[aria-pressed='true'] { background:var(--color-ink,#f4f6fc); color:var(--color-void,#020309); border-color:transparent; } .ds-chip[aria-pressed='true'] .ds-chip-count { color:rgb(2 3 9 / 0.86); }"
+    },
+    {
+      "name": "Circular Observatory Control",
+      "kind": "custom",
+      "refersTo": "button-ghost",
+      "description": "44x44px circular glass button shared across zoom, modal close, header mobile triggers, and pixel pet controls.",
+      "html": "<button class=\"ds-circle\" aria-label=\"Throw star\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"><path d=\"M12 3.5 14.2 9.8 20.5 12l-6.3 2.2L12 20.5l-2.2-6.3L3.5 12l6.3-2.2L12 3.5Z\"/></svg></button>",
+      "css": ".ds-circle { display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:9999px; border:1px solid var(--color-line-strong,rgb(224 232 255 / 0.24)); background:rgb(12 16 32 / 0.78); color:var(--color-ink,#f4f6fc); backdrop-filter:blur(12px); cursor:pointer; } .ds-circle:hover { border-color:var(--color-star,#ffd093); color:var(--color-star,#ffd093); } .ds-circle:focus-visible { outline:2px solid var(--color-star,#ffd093); outline-offset:2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Ethereal Deep-Space Observatory",
+    "overview": "The site is a quiet midnight observatory built for reading dense cryptography, malware, and CTF notes while feeling suspended beside a luminous spiral galaxy. Deep void surfaces recede so starlight, mathematical typography, and astronomical glass instruments hold the eye without visual clutter.",
+    "keyCharacteristics": [
+      "Luminous procedural Three.js Milky Way on desktop and a lightweight twinkling portrait nebula sky on mobile.",
+      "Feathered local scrims behind standalone copy so the surrounding galaxy stays open and glowing.",
+      "Tinted astronomical glass (12–16px blur, hairline starlight border) that frames content without feeling heavy or opaque.",
+      "Bilingual Vietnamese + English precision typography paired with crisp monospace code/telemetry and KaTeX mathematics.",
+      "Consistent category-star chromatic coding across articles, archives, ⌘K search, and /universe.html spiral arms."
+    ],
+    "rules": [
+      { "name": "The Local-Scrim Rule", "body": "Never darken the entire desktop viewport to fix headline contrast. Wrap standalone copy floating over the galaxy in a soft radial feathered scrim (.cosmic-scrim) that guarantees >= 4.5:1 contrast directly behind the text while fading smoothly to transparent so the spiral arms remain luminous.", "section": "colors" },
+      { "name": "The Single-Token Rule", "body": "All component surfaces, borders, badges, and interactive states draw from @theme CSS tokens (global.css); avoid ad-hoc hardcoded hex values in pages or scripts.", "section": "colors" },
+      { "name": "The Single-Text-Source Rule", "body": "Animated headings split words inline within one DOM text node — never duplicate heading text via an .sr-only sibling + aria-hidden visual clone.", "section": "typography" },
+      { "name": "The Vietnamese Breathing Rule", "body": "Any heading that may render Vietnamese stacked diacritics uses line-height >= 1.14 (display/article H1) or >= 1.28 (prose H2–H4) and tracking no tighter than -0.024em.", "section": "typography" },
+      { "name": "The Translucent-Observatory Rule", "body": "Keep glass blur light (12–16px) and translucent so the starfield subtly breathes behind surfaces, reserving higher opacity (0.84–0.90) strictly for interactive modals and badges needing guaranteed text contrast.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do use .cosmic-scrim behind standalone text floating over the galaxy so contrast always exceeds 4.5:1 while keeping the surrounding sky open.",
+      "Do keep article body paragraphs at 65–75ch (--prose-measure: 60ch) and guard both inline and display KaTeX against mobile horizontal overflow.",
+      "Do pause every animation loop (GalaxyEngine, Lenis, mobile-sky, PixelPet) when document.hidden is true or prefers-reduced-motion: reduce is active.",
+      "Do give every interactive control keyboard access, clear aria-label / aria-current, and >= 44x44px hit areas on touch viewports."
+    ],
+    "donts": [
+      "Don't add vanity hero stat-bars, pulsing animate-ping dots on static copy, decorative em-dash chains in UI chrome, or labels smaller than 12px.",
+      "Don't flatten the galaxy behind an opaque wall or inject decorative placeholder images into archive pages just to chase generic SaaS linter scores.",
+      "Don't duplicate heading text in the DOM (sr-only + visual clone) or nest cards inside cards.",
+      "Don't alter author body prose, math formulas, historical URLs, or the protected draft posts/life-the-first-viasm-with-crypto.md."
+    ]
+  }
+}

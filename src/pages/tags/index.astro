@@ -18,11 +18,11 @@ import { url } from '../../lib/site';
     </h1>
     <p class="mt-3 text-base text-mist sm:text-lg" data-reveal style="--i:1">{tags.length} topics across {posts.length} published entries.</p>
     <div class="mt-8 flex flex-wrap gap-2" role="group" aria-label="Filter by tag" data-reveal style="--i:2">
-      <button type="button" class="chip" data-tag-filter="" aria-pressed="true">All <span class="opacity-75">{posts.length}</span></button>
+      <button type="button" class="chip" data-tag-filter="" aria-pressed="true">All <span class="chip-count">{posts.length}</span></button>
       {
         tags.map(([t, n]) => (
           <button type="button" class="chip" data-tag-filter={t} aria-pressed="false" id={`tag-${t}`}>
-            #{t} <span class="opacity-75">{n}</span>
+            #{t} <span class="chip-count">{n}</span>
           </button>
         ))
       }
@@ -31,6 +31,7 @@ import { url } from '../../lib/site';
 
   <section class="shell pb-24" aria-live="polite">
     <p class="eyebrow mb-4" data-tag-status>Showing all {posts.length} entries</p>
+    <h2 class="sr-only">Matching entries</h2>
     <div class="border-t border-line">
       {posts.map((post, i) => <PostRow post={post} index={i} showTags />)}
     </div>

@@ -1,3 +1,7 @@
+---
+summary: "Giới thiệu Z3Py (Z3 API trong Python) qua các ví dụ về logic, solver, số học, bit-vector, hàm và ứng dụng giải bài toán CTF."
+---
+
 # Z3 API trong Python
 
 > Nhan_laptop |

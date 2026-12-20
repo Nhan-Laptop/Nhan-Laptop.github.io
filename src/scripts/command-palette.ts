@@ -212,6 +212,7 @@ export function initCommandPalette() {
   const clearBtn = dialog?.querySelector<HTMLButtonElement>('[data-cmdk-clear]');
   const closeBtn = dialog?.querySelector<HTMLButtonElement>('[data-cmdk-close]');
   const listEl = dialog?.querySelector<HTMLDivElement>('[data-cmdk-list]');
+  const shellEl = dialog?.querySelector<HTMLElement>('.cmd-shell');
   const statusEl = dialog?.querySelector<HTMLElement>('[data-cmdk-status]');
   const scopeTabs = Array.from(dialog?.querySelectorAll<HTMLButtonElement>('[data-cmdk-scope]') || []);
   const triggers = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-cmdk-open]'));
@@ -282,7 +283,7 @@ export function initCommandPalette() {
     const pageTitle = (document.querySelector('main h1')?.textContent || document.title || '').trim();
     const crumbColor =
       (document.querySelector<HTMLElement>('nav[aria-label="Breadcrumb"] a[style*="color"]')?.style.color || '').trim() ||
-      '#a9b8ff';
+      'var(--color-nebula)';
     return Array.from(article.querySelectorAll<HTMLElement>('h2[id], h3[id]')).map((heading) => {
       const clone = heading.cloneNode(true) as HTMLElement;
       clone.querySelectorAll('.heading-anchor, .katex-mathml').forEach((node) => node.remove());
@@ -306,7 +307,7 @@ export function initCommandPalette() {
         title: 'Home',
         subtitle: 'Milky Way journey, latest notes, and /now',
         href: routes.home,
-        color: '#ffc98b',
+        color: 'var(--color-star)',
         meta: 'Page',
         keywords: 'home index landing galaxy start',
       },
@@ -315,7 +316,7 @@ export function initCommandPalette() {
         title: 'Writing & Categories',
         subtitle: 'Browse learning notes, writeups, projects, and life logs',
         href: routes.categories,
-        color: '#a9b8ff',
+        color: 'var(--color-nebula)',
         meta: 'Archive',
         keywords: 'writing categories folders archive browse',
       },
@@ -324,7 +325,7 @@ export function initCommandPalette() {
         title: 'Universe Map',
         subtitle: 'Interactive Three.js galaxy mapped to published posts',
         href: routes.universe,
-        color: '#8ef0c4',
+        color: 'var(--color-aurora)',
         meta: 'Map',
         keywords: 'universe cosmos stars map galaxy 3d',
       },
@@ -333,7 +334,7 @@ export function initCommandPalette() {
         title: 'Tag Explorer',
         subtitle: 'Filter notes and writeups across topics',
         href: routes.tags,
-        color: '#ff9fb8',
+        color: 'var(--color-rose)',
         meta: 'Archive',
         keywords: 'tags topics filter search',
       },
@@ -341,7 +342,7 @@ export function initCommandPalette() {
         kind: 'action',
         title: 'Copy current page link',
         subtitle: window.location.href,
-        color: '#a9b8ff',
+        color: 'var(--color-nebula)',
         meta: 'Action',
         keywords: 'copy link url share permalink',
         run: () => {
@@ -352,7 +353,7 @@ export function initCommandPalette() {
         kind: 'action',
         title: 'Copy email address',
         subtitle: routes.email,
-        color: '#ffc98b',
+        color: 'var(--color-star)',
         meta: 'Contact',
         keywords: 'email contact mail copy',
         run: () => {
@@ -364,7 +365,7 @@ export function initCommandPalette() {
         title: 'RSS Feed',
         subtitle: 'Subscribe to new cryptography notes and writeups',
         href: routes.rss,
-        color: '#8ef0c4',
+        color: 'var(--color-aurora)',
         meta: 'Feed',
         keywords: 'rss atom feed subscribe xml',
       },
@@ -374,7 +375,7 @@ export function initCommandPalette() {
         subtitle: 'Open repositories in a new tab',
         href: routes.github,
         external: true,
-        color: '#edeff5',
+        color: 'var(--color-ink)',
         meta: 'External',
         keywords: 'github code repo profile source',
       },
@@ -385,7 +386,7 @@ export function initCommandPalette() {
         kind: 'action',
         title: 'Scroll to top of article',
         subtitle: 'Return to the title and metadata',
-        color: '#ffc98b',
+        color: 'var(--color-star)',
         meta: 'Reading',
         keywords: 'top scroll beginning article',
         run: () => window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' }),
@@ -528,7 +529,7 @@ export function initCommandPalette() {
             title: `#${tag.name}`,
             subtitle: `Filter archive by #${tag.name}`,
             href: tag.href,
-            color: '#ffc98b',
+            color: 'var(--color-star)',
             meta: `${tag.count} ${tag.count === 1 ? 'post' : 'posts'}`,
           })),
         });
@@ -684,7 +685,7 @@ export function initCommandPalette() {
             title: `#${tag.name}`,
             subtitle: `Filter archive by #${tag.name}`,
             href: tag.href,
-            color: '#ffc98b',
+            color: 'var(--color-star)',
             meta: `${tag.count} ${tag.count === 1 ? 'post' : 'posts'}`,
             score: score + Math.min(tag.count, 10),
           });
@@ -740,7 +741,7 @@ export function initCommandPalette() {
     if (options.length === 0) {
       activeIndex = -1;
       input!.removeAttribute('aria-activedescendant');
-      dialog!.style.removeProperty('--cmd-accent');
+      shellEl?.style.removeProperty('--cmd-accent');
       return;
     }
     const next = ((index % options.length) + options.length) % options.length;
@@ -752,8 +753,8 @@ export function initCommandPalette() {
     });
     const activeEl = options[next];
     input!.setAttribute('aria-activedescendant', activeEl.id);
-    const accent = activeEl.dataset.color || '#a9b8ff';
-    dialog!.style.setProperty('--cmd-accent', accent);
+    const accent = activeEl.dataset.color || 'var(--color-nebula)';
+    shellEl?.style.setProperty('--cmd-accent', accent);
     if (scrollIntoView) activeEl.scrollIntoView({ block: 'nearest' });
   }
 
@@ -822,7 +823,7 @@ export function initCommandPalette() {
         option.id = `cmdk-opt-${currentIdx}`;
         option.setAttribute('role', 'option');
         option.setAttribute('aria-selected', 'false');
-        const accent = item.color || '#a9b8ff';
+        const accent = item.color || 'var(--color-nebula)';
         option.dataset.color = accent;
         option.style.setProperty('--item-accent', accent);
 
@@ -908,7 +909,7 @@ export function initCommandPalette() {
     if (indexFailed) {
       const note = document.createElement('div');
       note.className = 'cmd-notice';
-      note.textContent = 'Archive index unavailable — showing local sections and navigation.';
+      note.textContent = 'Archive index unavailable. Showing local sections and navigation.';
       fragment.append(note);
     }
 
@@ -929,6 +930,7 @@ export function initCommandPalette() {
     if (!dialog!.open) {
       dialog!.showModal();
     }
+    input!.setAttribute('aria-expanded', 'true');
     void loadIndex();
     render();
     if (deferFocus) {
@@ -945,6 +947,7 @@ export function initCommandPalette() {
 
   function closePalette(restoreFocus = true) {
     if (dialog!.open) dialog!.close();
+    input!.setAttribute('aria-expanded', 'false');
     if (restoreFocus && previousFocus && typeof previousFocus.focus === 'function') {
       previousFocus.focus();
     }

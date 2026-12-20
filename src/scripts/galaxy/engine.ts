@@ -52,7 +52,11 @@ export function pickQuality(): Quality {
 export function webglAvailable(): boolean {
   try {
     const c = document.createElement('canvas');
-    return Boolean(c.getContext('webgl2') || c.getContext('webgl'));
+    const gl = c.getContext('webgl2') || c.getContext('webgl');
+    if (!gl) return false;
+    // Release the throwaway probe context immediately so it never counts against the browser's context limit.
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return true;
   } catch {
     return false;
   }
@@ -83,14 +87,28 @@ export class GalaxyEngine {
   private opts: GalaxyOptions;
   private clock = new THREE.Timer();
   private raf = 0;
+  private resizeRaf = 0;
+  /** Caller intent: true after start() until stop(). Pausing for document.hidden keeps this true. */
   private running = false;
   private time = 0;
   private fade = 0;
+  private tier: (typeof TIERS)[Quality];
+  private dprCeiling: number;
+  /** Last canvas CSS dimensions, cached in resize() so rAF never reads layout. */
+  private viewWidth = 1;
+  private viewHeight = 1;
+  private readonly targetTmp = new THREE.Vector3();
+  private readonly focusTmp = new THREE.Vector3();
+  private readonly projTmp = new THREE.Vector3();
+  private readonly camDirTmp = new THREE.Vector3();
+  private readonly sizeTmp = new THREE.Vector2();
 
   /** Continuous index into `poses` (e.g. 1.5 = halfway between pose 1 and 2). */
   progress = 0;
   private shown = 0;
-  private drag = { az: 0, el: 0, vaz: 0, vel: 0, active: false, x: 0, y: 0, zoom: 1, zoomTarget: 1 };
+  private drag: { az: number; el: number; vaz: number; vel: number; active: boolean; pointerId: number | null; x: number; y: number; zoom: number; zoomTarget: number } = {
+    az: 0, el: 0, vaz: 0, vel: 0, active: false, pointerId: null, x: 0, y: 0, zoom: 1, zoomTarget: 1,
+  };
   private pointer = { x: 0, y: 0, sx: 0, sy: 0 };
   private frameTimes: number[] = [];
   private focusLocal: THREE.Vector3 | null = null;
@@ -104,10 +122,13 @@ export class GalaxyEngine {
     this.poses = opts.poses;
     this.quality = opts.quality && opts.quality !== 'auto' ? opts.quality : pickQuality();
     const tier = TIERS[this.quality];
-    this.dpr = Math.min(devicePixelRatio || 1, tier.dpr);
+    this.tier = tier;
+    this.dprCeiling = tier.dpr;
+    this.dpr = Math.min(devicePixelRatio || 1, this.dprCeiling);
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: !!opts.preserveDrawingBuffer });
     this.renderer.setPixelRatio(this.dpr);
+    this.renderer.setSize(1, 1, false);
     this.renderer.setClearColor(0x010206, 1);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.95;
@@ -117,9 +138,10 @@ export class GalaxyEngine {
     this.scene.add(this.galaxy);
     this.galaxy.rotation.y = 0.6;
 
-    this.build(tier);
-    if (tier.bloom) {
+    this.build(this.tier);
+    if (this.tier.bloom) {
       this.composer = new EffectComposer(this.renderer);
+      this.composer.setPixelRatio(this.dpr);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.38, 0.3);
       this.composer.addPass(this.bloom);
@@ -264,12 +286,27 @@ export class GalaxyEngine {
 
   /* ------------------------------------------------------------- input */
 
-  private onResize = () => this.resize();
-  private onVisibility = () => (document.hidden ? this.stop() : this.start());
+  private onResize = () => {
+    // Throttle to one resize per animation frame so window dragging doesn't reallocate RTs per pixel.
+    if (this.resizeRaf) return;
+    this.resizeRaf = requestAnimationFrame(() => {
+      this.resizeRaf = 0;
+      this.resize();
+    });
+  };
+  private onVisibility = () => {
+    if (document.hidden) {
+      // Pause rAF but keep `running` as the caller's intent.
+      cancelAnimationFrame(this.raf);
+      this.raf = 0;
+    } else if (this.running) {
+      this.schedule();
+    }
+  };
   private onPointerMove = (e: PointerEvent) => {
     this.pointer.x = (e.clientX / innerWidth) * 2 - 1;
     this.pointer.y = (e.clientY / innerHeight) * 2 - 1;
-    if (!this.drag.active) return;
+    if (!this.drag.active || e.pointerId !== this.drag.pointerId) return;
     const dx = e.clientX - this.drag.x;
     const dy = e.clientY - this.drag.y;
     this.drag.x = e.clientX;
@@ -280,16 +317,26 @@ export class GalaxyEngine {
     this.drag.el = Math.max(-0.9, Math.min(0.9, this.drag.el + this.drag.vel));
   };
   private onPointerDown = (e: PointerEvent) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || this.drag.pointerId !== null) return;
     this.drag.active = true;
+    this.drag.pointerId = e.pointerId;
     this.drag.x = e.clientX;
     this.drag.y = e.clientY;
     this.canvas.setPointerCapture?.(e.pointerId);
     this.canvas.style.cursor = 'grabbing';
   };
-  private onPointerUp = () => {
+  private onPointerUp = (e: PointerEvent) => {
+    if (!this.drag.active || e.pointerId !== this.drag.pointerId) return;
+    this.resetDrag();
+  };
+  private resetDrag = () => {
+    if (!this.drag.active && this.drag.pointerId === null) return;
     this.drag.active = false;
-    this.canvas.style.cursor = '';
+    this.drag.pointerId = null;
+    this.canvas.style.cursor = 'grab';
+  };
+  private onLostCapture = (e: PointerEvent) => {
+    if (e.pointerId === this.drag.pointerId) this.resetDrag();
   };
   private onWheel = (e: WheelEvent) => {
     e.preventDefault();
@@ -302,9 +349,12 @@ export class GalaxyEngine {
     addEventListener('pointermove', this.onPointerMove, { passive: true });
     if (this.opts.interactive) {
       this.canvas.addEventListener('pointerdown', this.onPointerDown);
+      this.canvas.addEventListener('lostpointercapture', this.onLostCapture);
       addEventListener('pointerup', this.onPointerUp);
       addEventListener('pointercancel', this.onPointerUp);
-      this.canvas.style.touchAction = this.opts.zoom ? 'none' : 'pan-y';
+      addEventListener('blur', this.resetDrag);
+      // Preserve native page pinch-zoom on the homepage; zoom pages own the gesture.
+      this.canvas.style.touchAction = this.opts.zoom ? 'none' : 'pan-y pinch-zoom';
     }
     if (this.opts.zoom) this.canvas.addEventListener('wheel', this.onWheel, { passive: false });
   }
@@ -330,18 +380,28 @@ export class GalaxyEngine {
   }
 
   resize() {
-    const w = this.canvas.clientWidth || innerWidth;
-    const h = this.canvas.clientHeight || innerHeight;
+    const w = Math.max(1, Math.round(this.canvas.clientWidth || innerWidth));
+    const h = Math.max(1, Math.round(this.canvas.clientHeight || innerHeight));
+    this.viewWidth = w;
+    this.viewHeight = h;
+    // Recompute from the live device pixel ratio while preserving any adaptive step-down ceiling.
+    this.dpr = Math.min(devicePixelRatio || 1, this.dprCeiling);
+    this.renderer.setPixelRatio(this.dpr);
     this.renderer.setSize(w, h, false);
-    this.composer?.setSize(w, h);
-    this.bloom?.setSize(Math.round((w * this.dpr) / 2), Math.round((h * this.dpr) / 2));
+    if (this.composer) {
+      this.composer.setPixelRatio(this.dpr);
+      this.composer.setSize(w, h);
+    }
+    // NOTE: do NOT call bloom.setSize() separately. EffectComposer.setSize(w, h) already passes
+    // (w * dpr, h * dpr) to every pass, and UnrealBloomPass halves that internally — landing at
+    // crisp half-res bloom. Halving here as well produced blurry quarter-res mips.
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.updateScale();
   }
 
   private updateScale() {
-    const h = this.renderer.getDrawingBufferSize(new THREE.Vector2()).y;
+    const h = this.renderer.getDrawingBufferSize(this.sizeTmp).y;
     const scale = h / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2));
     for (const m of this.pointMaterials) {
       m.uniforms.uScale.value = scale;
@@ -360,11 +420,11 @@ export class GalaxyEngine {
     const b = this.poses[Math.min(n - 1, i + 1)];
 
     const zoom = this.drag.zoom;
-    const target = new THREE.Vector3(lerp(a.target[0], b.target[0], t), lerp(a.target[1], b.target[1], t), lerp(a.target[2], b.target[2], t));
+    const target = this.targetTmp.set(lerp(a.target[0], b.target[0], t), lerp(a.target[1], b.target[1], t), lerp(a.target[2], b.target[2], t));
     // Interpolate distance in log space so long dollies feel even.
     let dist = Math.exp(lerp(Math.log(a.dist), Math.log(b.dist), t));
     if (this.focusAmt > 0.0001 && this.focusLocal) {
-      const f = this.focusLocal.clone().applyMatrix4(this.galaxy.matrixWorld);
+      const f = this.focusTmp.copy(this.focusLocal).applyMatrix4(this.galaxy.matrixWorld);
       const e = smooth(this.focusAmt);
       target.lerp(f, e);
       dist = Math.exp(lerp(Math.log(dist), Math.log(this.focusDist), e));
@@ -385,8 +445,8 @@ export class GalaxyEngine {
       this.camera.fov = fov;
       this.updateScale();
     }
-    const w = this.canvas.clientWidth || innerWidth;
-    const h = this.canvas.clientHeight || innerHeight;
+    const w = this.viewWidth;
+    const h = this.viewHeight;
     // Wide screens slide the galaxy sideways; narrow ones push it below the text instead.
     const narrow = w < 820;
     const sx = narrow ? 0 : shift;
@@ -400,11 +460,17 @@ export class GalaxyEngine {
   /* ------------------------------------------------------------- loop */
 
   start() {
-    if (this.running) return;
     this.running = true;
+    if (document.hidden) return;
+    this.schedule();
+  }
+
+  private schedule() {
+    if (this.raf || !this.running || document.hidden) return;
     this.clock.update();
     const loop = () => {
-      if (!this.running) return;
+      this.raf = 0;
+      if (!this.running || document.hidden) return;
       this.raf = requestAnimationFrame(loop);
       this.frame();
     };
@@ -414,6 +480,7 @@ export class GalaxyEngine {
   stop() {
     this.running = false;
     cancelAnimationFrame(this.raf);
+    this.raf = 0;
   }
 
   /** Render a single frame (used for reduced motion and poster capture). */
@@ -432,7 +499,8 @@ export class GalaxyEngine {
     if (!reduced) this.galaxy.rotation.y += dt * (this.opts.spin ?? 0.012);
 
     // Damped follow of scroll progress, drag inertia and pointer parallax.
-    const k = 1 - Math.exp(-dt * (reduced ? 60 : 2.6));
+    // Under reduced motion, single on-demand frames snap straight to their target pose.
+    const k = reduced ? 1 : 1 - Math.exp(-dt * 2.6);
     this.shown += (this.progress - this.shown) * k;
     if (!this.drag.active) {
       this.drag.vaz *= Math.exp(-dt * 3);
@@ -440,15 +508,15 @@ export class GalaxyEngine {
       this.drag.az += this.drag.vaz * dt * 20;
       this.drag.el = Math.max(-0.9, Math.min(0.9, this.drag.el + this.drag.vel * dt * 20));
     }
-    this.drag.zoom += (this.drag.zoomTarget - this.drag.zoom) * (1 - Math.exp(-dt * 5));
-    this.focusAmt += (this.focusWanted - this.focusAmt) * (1 - Math.exp(-dt * (reduced ? 60 : 2.2)));
+    this.drag.zoom += (this.drag.zoomTarget - this.drag.zoom) * (reduced ? 1 : 1 - Math.exp(-dt * 5));
+    this.focusAmt += (this.focusWanted - this.focusAmt) * (reduced ? 1 : 1 - Math.exp(-dt * 2.2));
     const pk = 1 - Math.exp(-dt * 1.5);
     this.pointer.sx += ((reduced ? 0 : this.pointer.x) - this.pointer.sx) * pk;
     this.pointer.sy += ((reduced ? 0 : this.pointer.y) - this.pointer.sy) * pk;
     this.applyPose(this.shown);
 
     // Diffuse light dims as we get close (resolved stars take over) and is boosted edge-on.
-    const dist = this.camera.position.distanceTo(new THREE.Vector3());
+    const dist = this.camera.position.length();
     const near = THREE.MathUtils.smoothstep(dist, 6, 40);
     // Auto-exposure: the bulge is very bright up close.
     this.renderer.toneMappingExposure = 0.5 + 0.48 * THREE.MathUtils.smoothstep(dist, 8, 70);
@@ -475,8 +543,10 @@ export class GalaxyEngine {
     const avg = this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length;
     this.frameTimes.length = 0;
     if (avg > 1 / 38 && this.dpr > 0.85) {
-      this.dpr = Math.max(0.75, this.dpr - 0.25);
+      this.dprCeiling = Math.max(0.75, Math.min(this.dprCeiling, this.dpr) - 0.25);
+      this.dpr = Math.min(devicePixelRatio || 1, this.dprCeiling);
       this.renderer.setPixelRatio(this.dpr);
+      this.composer?.setPixelRatio(this.dpr);
       this.resize();
     }
   }
@@ -484,13 +554,13 @@ export class GalaxyEngine {
   /** Screen position (CSS px) of a point given in galaxy-local coordinates. */
   project(local: THREE.Vector3, out = new THREE.Vector3()) {
     out.copy(local).applyMatrix4(this.galaxy.matrixWorld);
-    const toCam = out.clone().sub(this.camera.position);
-    const facing = toCam.dot(this.camera.getWorldDirection(new THREE.Vector3())) > 0;
+    const toCam = this.projTmp.copy(out).sub(this.camera.position);
+    const facing = toCam.dot(this.camera.getWorldDirection(this.camDirTmp)) > 0;
     const depth = toCam.length();
     out.project(this.camera);
     return {
-      x: (out.x * 0.5 + 0.5) * this.canvas.clientWidth,
-      y: (-out.y * 0.5 + 0.5) * this.canvas.clientHeight,
+      x: (out.x * 0.5 + 0.5) * this.viewWidth,
+      y: (-out.y * 0.5 + 0.5) * this.viewHeight,
       visible: facing && Math.abs(out.x) < 1.1 && Math.abs(out.y) < 1.1,
       depth,
     };
@@ -498,13 +568,24 @@ export class GalaxyEngine {
 
   dispose() {
     this.stop();
+    cancelAnimationFrame(this.resizeRaf);
+    this.resizeRaf = 0;
     removeEventListener('resize', this.onResize);
     document.removeEventListener('visibilitychange', this.onVisibility);
     removeEventListener('pointermove', this.onPointerMove);
     removeEventListener('pointerup', this.onPointerUp);
     removeEventListener('pointercancel', this.onPointerUp);
-    this.disposables.forEach((d) => d.dispose());
+    removeEventListener('blur', this.resetDrag);
+    this.canvas.removeEventListener('pointerdown', this.onPointerDown);
+    this.canvas.removeEventListener('lostpointercapture', this.onLostCapture);
+    this.canvas.removeEventListener('wheel', this.onWheel);
+    for (const pass of this.composer?.passes || []) {
+      if (pass === this.bloom) continue;
+      (pass as any).dispose?.();
+    }
+    this.bloom?.dispose();
     this.composer?.dispose();
+    this.disposables.forEach((d) => d.dispose());
     this.renderer.dispose();
   }
 }
