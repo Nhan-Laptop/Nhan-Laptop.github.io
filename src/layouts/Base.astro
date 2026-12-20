@@ -3,6 +3,7 @@ import '../styles/global.css';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import CommandPalette from '../components/CommandPalette.astro';
+import PixelPet from '../components/PixelPet.astro';
 import Starfield from '../components/Starfield.astro';
 import { url, SITE } from '../lib/site';
 
@@ -75,8 +76,10 @@ const image = new URL(ogImage, SITE.url).href;
     </main>
     {footer && <SiteFooter />}
     <CommandPalette />
+    <PixelPet />
     <script>
       import '../scripts/ui';
+      import '../scripts/pet/index';
     </script>
   </body>
 </html>

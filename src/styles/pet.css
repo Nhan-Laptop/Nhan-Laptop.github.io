@@ -1,0 +1,433 @@
+/* ==========================================================================
+   Free-roaming 2D pixel pet: overlay, particles, desktop rail & compact popover
+   ========================================================================== */
+
+:root:not(.js) [data-pet-root],
+:root:not(.js) [data-pet-dock],
+:root:not(.js) [data-pet-header-trigger],
+:root:not(.js) [data-pet-popover] {
+  display: none !important;
+}
+
+[data-pet-root][hidden],
+[data-pet-actor][hidden],
+[data-pet-star][hidden],
+[data-pet-zzz][hidden],
+[data-pet-dock][hidden],
+[data-pet-popover][hidden],
+[data-pet-header-trigger][hidden] {
+  display: none !important;
+}
+
+/* Overlay: only the actor hitbox captures pointer events. */
+[data-pet-root] {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 20;
+}
+
+[data-pet-root][data-pet-enabled='false'] [data-pet-actor],
+[data-pet-root][data-pet-enabled='false'] [data-pet-zzz],
+[data-pet-root][data-pet-enabled='false'] [data-pet-fx] {
+  display: none;
+}
+
+[data-pet-actor] {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 72px;
+  height: 58px;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  will-change: transform;
+}
+
+[data-pet-actor][data-pet-dragging='true'] {
+  cursor: grabbing;
+}
+
+[data-pet-flip],
+[data-pet-motion] {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: center bottom;
+  will-change: transform;
+}
+
+[data-pet-flip] {
+  filter: drop-shadow(0 0 3px rgb(176 192 255 / 0.32)) drop-shadow(0 6px 10px rgb(0 0 0 / 0.55));
+}
+
+[data-pet-sprite] {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: contain;
+  object-position: bottom center;
+  image-rendering: pixelated;
+  transform-origin: center bottom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+/* Pets without a native lie frame (crab, rubber duck): dim + slow breathe. */
+[data-pet-actor][data-pet-state='sleep'][data-pet-sleep-fallback='true'] [data-pet-sprite] {
+  animation: pet-sleep-breathe 3.2s ease-in-out infinite;
+  filter: brightness(0.84) saturate(0.8);
+}
+
+[data-pet-zzz] {
+  position: absolute;
+  right: -2px;
+  top: -12px;
+  pointer-events: none;
+  user-select: none;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  color: var(--color-mist);
+  text-shadow:
+    0 0 8px rgb(176 192 255 / 0.45),
+    0 1px 2px rgb(0 0 0 / 0.8);
+  animation: pet-zzz-float 2.6s ease-in-out infinite;
+}
+
+[data-pet-star] {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 42%, #fff6e4 0%, var(--color-star) 48%, #ffbd6f 100%);
+  clip-path: polygon(50% 0%, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0% 50%, 42% 42%);
+  filter: drop-shadow(0 0 6px rgb(255 208 147 / 0.85)) drop-shadow(0 0 16px rgb(255 208 147 / 0.45));
+  will-change: transform;
+  z-index: 1;
+}
+
+[data-pet-fx] {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.pet-fx-heart {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 14px;
+  line-height: 1;
+  font-weight: 600;
+  pointer-events: none;
+  user-select: none;
+  text-shadow:
+    0 0 8px currentColor,
+    0 1px 2px rgb(0 0 0 / 0.6);
+  animation: pet-heart-rise 900ms var(--ease-out-expo) forwards;
+  will-change: transform, opacity;
+}
+
+.pet-fx-sparkle {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 13px;
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+  text-shadow: 0 0 8px currentColor;
+  animation: pet-sparkle-burst 720ms var(--ease-out-expo) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes pet-sleep-breathe {
+  0%,
+  100% {
+    transform: translateY(0) scaleY(1);
+    opacity: 0.94;
+  }
+  50% {
+    transform: translateY(-1px) scaleY(1.035);
+    opacity: 0.86;
+  }
+}
+
+@keyframes pet-zzz-float {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 3px, 0) scale(0.85) rotate(-4deg);
+  }
+  30% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(5px, -14px, 0) scale(1.12) rotate(6deg);
+  }
+}
+
+@keyframes pet-heart-rise {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(0, 0) scale(0.55);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -50%)
+      translate(calc(var(--pet-drift, 0px) * 0.18), calc(var(--pet-rise, -36px) * 0.18))
+      scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(var(--pet-drift, 0px), var(--pet-rise, -36px))
+      scale(0.92);
+  }
+}
+
+@keyframes pet-sparkle-burst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(0, 0) scale(0.45) rotate(0deg);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(var(--pet-dx, 0px), var(--pet-dy, 0px)) scale(1.05)
+      rotate(110deg);
+  }
+}
+
+/* ==========================================================================
+   Controls: desktop vertical rail (>= 1400px) & compact header popover
+   ========================================================================== */
+
+[data-pet-dock] {
+  display: none;
+}
+
+[data-pet-dock] button,
+[data-pet-popover] button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: 9999px;
+  background: rgb(11 14 25 / 0.55);
+  color: var(--color-mist);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    color 180ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease,
+    transform 200ms var(--ease-out-expo),
+    box-shadow 200ms ease;
+}
+
+[data-pet-dock] button:hover,
+[data-pet-popover] button:hover {
+  color: var(--color-ink);
+  border-color: var(--color-line-strong);
+  background: rgb(20 26 46 / 0.88);
+}
+
+[data-pet-dock] button:active,
+[data-pet-popover] button:active {
+  transform: scale(0.94);
+}
+
+[data-pet-dock] button:focus-visible,
+[data-pet-popover] button:focus-visible,
+[data-pet-header-trigger]:focus-visible {
+  outline: 2px solid var(--color-star);
+  outline-offset: 2px;
+}
+
+[data-pet-dock] button svg,
+[data-pet-popover] button svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  pointer-events: none;
+}
+
+[data-pet-toggle] [data-pet-icon-play] {
+  display: none;
+}
+
+[data-pet-toggle][aria-pressed='false'] [data-pet-icon-pause] {
+  display: none;
+}
+
+[data-pet-toggle][aria-pressed='false'] [data-pet-icon-play] {
+  display: block;
+}
+
+[data-pet-toggle][aria-pressed='true'] {
+  color: var(--color-star);
+  border-color: color-mix(in srgb, var(--color-star) 42%, var(--color-line));
+  background: rgb(255 208 147 / 0.08);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 0 14px -4px rgb(255 208 147 / 0.45);
+}
+
+[data-pet-toggle][aria-pressed='false'] {
+  color: var(--color-dim);
+  border-color: var(--color-line);
+  background: rgb(2 3 9 / 0.55);
+  box-shadow: none;
+}
+
+[data-pet-switch-icon],
+[data-pet-trigger-icon] {
+  display: block;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+[data-pet-dock],
+[data-pet-popover] {
+  padding: 6px;
+  gap: 6px;
+  box-sizing: border-box;
+  border-radius: 28px;
+  pointer-events: auto;
+  background: linear-gradient(168deg, rgb(14 18 34 / 0.88) 0%, rgb(7 9 18 / 0.92) 100%);
+  border: 1px solid var(--color-line);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    0 24px 64px -20px rgb(0 0 0 / 0.78),
+    0 6px 20px -6px rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+}
+
+@media (min-width: 1400px) {
+  [data-pet-dock] {
+    position: fixed;
+    right: 24px;
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    z-index: 35;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 58px;
+    transition:
+      opacity 220ms ease,
+      transform 260ms var(--ease-out-expo),
+      visibility 220ms;
+  }
+
+  [data-pet-dock][data-pet-chrome-hidden='true'] {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translate3d(8px, 0, 0);
+  }
+}
+
+[data-pet-header-trigger] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 9999px;
+  background: rgb(12 16 32 / 0.8);
+  color: var(--color-ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  transition:
+    color 180ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease;
+}
+
+[data-pet-header-trigger]:hover {
+  border-color: var(--color-line-strong);
+  background: rgb(18 23 44 / 0.9);
+  color: var(--color-ink);
+}
+
+[data-pet-popover] {
+  position: fixed;
+  right: 16px;
+  top: calc(var(--header-h, 72px) + 8px);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  max-width: calc(100vw - 32px);
+}
+
+@media (min-width: 1400px) {
+  [data-pet-header-trigger] {
+    display: none !important;
+  }
+
+  [data-pet-popover] {
+    display: none !important;
+  }
+}
+
+@media (max-width: 639px) {
+  [data-pet-actor] {
+    width: 60px;
+    height: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-pet-actor],
+  [data-pet-flip],
+  [data-pet-motion],
+  [data-pet-sprite],
+  [data-pet-zzz],
+  [data-pet-star],
+  [data-pet-fx] > span,
+  [data-pet-dock],
+  [data-pet-dock] button,
+  [data-pet-popover],
+  [data-pet-popover] button,
+  [data-pet-header-trigger] {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  [data-pet-zzz],
+  [data-pet-fx] > span {
+    display: none;
+  }
+}

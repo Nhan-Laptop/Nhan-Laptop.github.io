@@ -4,6 +4,7 @@
 @import '@fontsource-variable/newsreader/wght-italic.css';
 @import './prose.css';
 @import './code.css';
+@import './pet.css';
 
 @theme {
   --color-void: #020309;

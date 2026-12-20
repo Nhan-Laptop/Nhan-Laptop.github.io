@@ -1,0 +1,129 @@
+---
+import { url } from '../lib/site';
+
+const foxIcon = url('/assets/pets/fox/icon.png');
+const controls = ['toggle', 'switch', 'throw'] as const;
+const panels = [
+  {
+    tag: 'aside',
+    attrs: {
+      'data-pet-dock': '',
+      'aria-label': 'Pixel pet controls',
+    },
+  },
+  {
+    tag: 'div',
+    attrs: {
+      id: 'pet-popover',
+      'data-pet-popover': '',
+      role: 'group',
+      'aria-label': 'Pixel pet controls',
+      hidden: true,
+    },
+  },
+] as const;
+---
+
+<div data-pet-root data-pet-enabled="true" data-pet-reduced="false">
+  <div
+    data-pet-actor
+    data-pet-id="fox"
+    data-pet-state="idle"
+    data-pet-dragging="false"
+    data-pet-sleep-fallback="false"
+  >
+    <div data-pet-flip>
+      <div data-pet-motion>
+        <img
+          data-pet-sprite
+          src={foxIcon}
+          alt=""
+          width="72"
+          height="58"
+          draggable="false"
+          decoding="async"
+        />
+      </div>
+    </div>
+    <span data-pet-zzz hidden aria-hidden="true">zZz</span>
+  </div>
+  <span data-pet-star hidden aria-hidden="true"></span>
+  <div data-pet-fx></div>
+</div>
+
+{
+  panels.map(({ tag: Tag, attrs }) => (
+    <Tag {...attrs}>
+      {controls.map((kind) =>
+        kind === 'toggle' ? (
+          <button
+            type="button"
+            data-pet-toggle
+            data-pause
+            aria-pressed="true"
+            aria-label="Pause pet animation"
+            title="Pause pet animation"
+          >
+            <svg
+              data-pet-icon-pause
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+            >
+              <path d="M9 5.5v13M15 5.5v13" />
+            </svg>
+            <svg
+              data-pet-icon-play
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M8.5 5.8 18 12l-9.5 6.2V5.8Z" />
+            </svg>
+          </button>
+        ) : kind === 'switch' ? (
+          <button
+            type="button"
+            data-pet-switch
+            aria-label="Switch pet (current: Fox)"
+            title="Switch pet (current: Fox)"
+          >
+            <img data-pet-switch-icon src={foxIcon} alt="" width="20" height="20" draggable="false" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            data-pet-throw
+            aria-label="Throw star for pixel pet"
+            title="Throw star"
+          >
+            <svg
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M12 3.5 14.2 9.8 20.5 12l-6.3 2.2L12 20.5l-2.2-6.3L3.5 12l6.3-2.2L12 3.5Z" />
+            </svg>
+          </button>
+        ),
+      )}
+    </Tag>
+  ))
+}
