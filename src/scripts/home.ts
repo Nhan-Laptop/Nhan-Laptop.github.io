@@ -12,13 +12,15 @@ const POSES: Pose[] = [
   { target: [0, 0, 0], dist: 22, azimuth: 3.1, elevation: 0.36, shift: -0.18 }, // learning — the bulge
   { target: [0, 0, 0], dist: 175, azimuth: 3.7, elevation: 1.28, shift: 0 }, // now — far out
 ];
+const PORTRAIT_POSE: Pose = { target: [0, 0, 0], dist: 126, azimuth: 0.35, elevation: 0.62, shift: 0, shiftY: 0.18 };
 
 const posterMode = new URLSearchParams(location.search).has('poster'); // scripts/render-poster.cjs
+const posterVariant = new URLSearchParams(location.search).get('variant');
 const reduced = posterMode || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isMobileSky = !posterMode && (window.innerWidth < 700 || (matchMedia('(pointer: coarse)').matches && window.innerWidth < 820));
 const canvas = document.querySelector<HTMLCanvasElement>('[data-galaxy]');
 const mobileSkyCanvas = document.querySelector<HTMLCanvasElement>('[data-mobile-sky]');
-const posterImg = document.querySelector<HTMLImageElement>('[data-poster]');
+const posterImg = document.querySelector<HTMLElement>('[data-poster]');
 const sections = [...document.querySelectorAll<HTMLElement>('[data-chapter]')];
 const rail = [...document.querySelectorAll<HTMLElement>('[data-rail]')];
 const hud = document.querySelector<HTMLElement>('[data-hud]');
@@ -107,14 +109,17 @@ async function bootWebGL() {
   const { GalaxyEngine: Engine, webglAvailable } = mod;
   if (!webglAvailable()) return; // the poster stays
   let instance: GalaxyEngine;
+  const portraitPoster = posterMode && posterVariant === 'mobile';
   try {
     instance = new Engine(canvas, {
-      poses: POSES,
+      poses: portraitPoster ? [PORTRAIT_POSE] : POSES,
       quality: posterMode ? 'high' : 'auto',
       preserveDrawingBuffer: posterMode,
       reducedMotion: reduced,
       interactive: true,
       spin: 0.012,
+      planets: 'home',
+      shootingStar: !posterMode,
       onFrame: (e) => {
         const ly = Math.round((e.camera.position.length() * 1000) / 100) * 100;
         if (!Number.isFinite(ly) || ly <= 0) return;

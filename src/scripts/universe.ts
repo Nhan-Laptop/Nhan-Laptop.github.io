@@ -149,6 +149,8 @@ if (!webglAvailable()) {
     interactive: !reduced,
     zoom: !reduced,
     spin: 0.004,
+    planets: 'universe',
+    shootingStar: false,
     onFrame: (e) => renderMarkers(e),
   });
   canvas.style.opacity = '1';

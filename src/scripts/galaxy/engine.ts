@@ -3,10 +3,13 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { generateDust, generateNebulae, generateSky, generateStars, PITCH, R0, rng, type PointCloud } from './model';
+import { generateDust, generateHeroStars, generateMotes, generateNebulae, generateSky, generateStars, MOTE_BOX_SIZE, PITCH, R0, rng, type PointCloud } from './model';
+import { createPlanetSystem, type PlanetPreset, type PlanetSystem } from './planets';
 import {
-  CORE_FRAG, CORE_VERT, DUST_FRAG, DUST_VERT, FAR_GALAXY_FRAG, FAR_GALAXY_VERT,
-  GLOW_FRAG, GLOW_VERT, NEBULA_FRAG, STAR_FRAG, STAR_VERT,
+  ABSORPTION_DUST_FRAG, CORE_FRAG, CORE_VERT, DUST_FRAG, DUST_VERT, FAR_GALAXY_FRAG, FAR_GALAXY_VERT,
+  GLOW_FRAG, GLOW_VERT, HERO_STAR_FRAG, HERO_STAR_VERT, MOTE_FRAG, MOTE_VERT, NEBULA_FRAG,
+  OBLIQUE_NEBULA_FRAG, OBLIQUE_NEBULA_VERT, SHOOTING_STAR_FRAG, SHOOTING_STAR_VERT,
+  STAR_FRAG, STAR_VERT,
 } from './shaders';
 
 /** A camera pose orbiting `target`. Angles in radians; `shift` slides the galaxy sideways (fraction of width). */
@@ -16,6 +19,7 @@ export interface Pose {
   azimuth: number;
   elevation: number;
   shift?: number;
+  shiftY?: number;
   fov?: number;
 }
 
@@ -29,15 +33,21 @@ export interface GalaxyOptions {
   interactive?: boolean;
   zoom?: boolean;
   spin?: number; // rad/s of galactic rotation
+  planets?: PlanetPreset; // default: 'home'
+  shootingStar?: boolean; // default: true (auto-disabled on low/reduced/poster)
   onFrame?: (engine: GalaxyEngine) => void;
   /** Keep the last frame readable (poster capture). */
   preserveDrawingBuffer?: boolean;
 }
 
-const TIERS: Record<Quality, { stars: number; dust: number; nebulae: number; sky: number; bloom: boolean; dpr: number }> = {
-  high: { stars: 280_000, dust: 40_000, nebulae: 260, sky: 9000, bloom: true, dpr: 1.75 },
-  medium: { stars: 160_000, dust: 24_000, nebulae: 190, sky: 6000, bloom: true, dpr: 1.5 },
-  low: { stars: 85_000, dust: 13_000, nebulae: 130, sky: 4000, bloom: false, dpr: 1.25 },
+const TIERS: Record<Quality, {
+  stars: number; dust: number; nebulae: number; sky: number;
+  heroStars: number; motes: number; absorptionPlanes: number; obliqueSheets: number;
+  bloom: boolean; dpr: number;
+}> = {
+  high: { stars: 280_000, dust: 40_000, nebulae: 260, sky: 9000, heroStars: 180, motes: 220, absorptionPlanes: 2, obliqueSheets: 2, bloom: true, dpr: 1.75 },
+  medium: { stars: 160_000, dust: 24_000, nebulae: 190, sky: 6000, heroStars: 80, motes: 140, absorptionPlanes: 2, obliqueSheets: 1, bloom: true, dpr: 1.5 },
+  low: { stars: 85_000, dust: 13_000, nebulae: 130, sky: 4000, heroStars: 0, motes: 0, absorptionPlanes: 1, obliqueSheets: 0, bloom: false, dpr: 1.25 },
 };
 
 export function pickQuality(): Quality {
@@ -80,9 +90,17 @@ export class GalaxyEngine {
   private renderer: THREE.WebGLRenderer;
   private composer?: EffectComposer;
   private bloom?: UnrealBloomPass;
-  private materials: THREE.ShaderMaterial[] = [];
+  private layered: { mat: THREE.ShaderMaterial; weight: number; kind: 'glow' | 'oblique' | 'core' | 'absorption' }[] = [];
   private pointMaterials: THREE.ShaderMaterial[] = [];
+  private shaderMaterials: THREE.ShaderMaterial[] = [];
   private disposables: { dispose(): void }[] = [];
+  private planetSystem: PlanetSystem;
+  private moteMat?: THREE.ShaderMaterial;
+  private shootingStar: THREE.Mesh | null = null;
+  private readonly shootRng = rng(137);
+  private shootWait = 9;
+  private shootActive = false;
+  private shootElapsed = 0;
   private poses: Pose[];
   private opts: GalaxyOptions;
   private clock = new THREE.Timer();
@@ -139,11 +157,14 @@ export class GalaxyEngine {
     this.galaxy.rotation.y = 0.6;
 
     this.build(this.tier);
+    this.planetSystem = createPlanetSystem(opts.planets ?? 'home', this.quality);
+    this.scene.add(this.planetSystem.group);
+    this.buildShootingStar();
     if (this.tier.bloom) {
       this.composer = new EffectComposer(this.renderer);
       this.composer.setPixelRatio(this.dpr);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.38, 0.3);
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.56, 0.38, 0.3);
       this.composer.addPass(this.bloom);
       this.composer.addPass(new OutputPass());
     }
@@ -154,7 +175,22 @@ export class GalaxyEngine {
 
   /* ------------------------------------------------------------- scene */
 
-  private pointsFrom(cloud: PointCloud, vert: string, frag: string, blending: THREE.Blending, maxSize: number, extra: Record<string, THREE.IUniform> = {}) {
+  private toneUniforms() {
+    return {
+      uApplyToneMap: { value: 0 },
+      uExposure: { value: 0.95 },
+    };
+  }
+
+  private pointsFrom(
+    cloud: PointCloud,
+    vert: string,
+    frag: string,
+    blending: THREE.Blending,
+    maxSize: number,
+    extra: Record<string, THREE.IUniform> = {},
+    depthTest = true,
+  ) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(cloud.positions.subarray(0, cloud.count * 3), 3));
     g.setAttribute('color', new THREE.BufferAttribute(cloud.colors.subarray(0, cloud.count * 3), 3));
@@ -167,7 +203,7 @@ export class GalaxyEngine {
       vertexColors: true,
       transparent: true,
       depthWrite: false,
-      depthTest: false,
+      depthTest,
       blending,
       uniforms: {
         uScale: { value: 1 },
@@ -177,6 +213,7 @@ export class GalaxyEngine {
         uFade: { value: 0 },
         uTwinkle: { value: this.opts.reducedMotion ? 0 : 1 },
         uNear: { value: 2.2 },
+        ...this.toneUniforms(),
         ...extra,
       },
     });
@@ -184,45 +221,90 @@ export class GalaxyEngine {
     p.frustumCulled = false;
     this.disposables.push(g, m);
     this.pointMaterials.push(m);
+    this.shaderMaterials.push(m);
     return p;
   }
 
   private build(tier: (typeof TIERS)[Quality]) {
-    // Order matters: everything is blended without depth.
+    // Transparent layers share depth testing (opaque planet spheres populate the Z-buffer first)
+    // and paint in strict ascending renderOrder so no layer bleeds through another.
     const sky = this.pointsFrom(generateSky(tier.sky), STAR_VERT, STAR_FRAG, THREE.AdditiveBlending, 3);
     sky.renderOrder = 0;
     this.scene.add(sky);
     this.addFarGalaxies();
 
-    // Diffuse disk light: stacked planes give the disk a little thickness from the side.
+    // Diffuse disk light: three stacked planes give the disk a little thickness from the side.
     const glowGeo = new THREE.PlaneGeometry(130, 130, 1, 1);
     this.disposables.push(glowGeo);
-    const layers = [-0.7, -0.35, 0, 0.35, 0.7];
+    const layers = [-0.55, 0, 0.55];
     layers.forEach((y, i) => {
       const m = new THREE.ShaderMaterial({
         vertexShader: GLOW_VERT,
         fragmentShader: GLOW_FRAG,
         transparent: true,
         depthWrite: false,
-        depthTest: false,
+        depthTest: true,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
-        uniforms: { uIntensity: { value: 0 }, uB: { value: PITCH }, uR0: { value: R0 } },
+        uniforms: { uIntensity: { value: 0 }, uB: { value: PITCH }, uR0: { value: R0 }, ...this.toneUniforms() },
       });
-      (m as any).userData.weight = Math.exp(-(y * y) / 0.25) / 3.1;
+      const weight = Math.exp(-(y * y) / 0.35) / 2.05;
       const mesh = new THREE.Mesh(glowGeo, m);
       mesh.rotation.x = Math.PI / 2;
       mesh.position.y = y;
       mesh.renderOrder = 1 + i * 0.01;
       mesh.frustumCulled = false;
       this.galaxy.add(mesh);
-      this.materials.push(m);
+      this.layered.push({ mat: m, weight, kind: 'glow' });
       this.disposables.push(m);
+      this.shaderMaterials.push(m);
     });
+
+    // Oblique violet nebula sheets add 3D volumetric depth to the disk.
+    if (tier.obliqueSheets > 0) {
+      const tilts: [number, number, number][] = [
+        [0.45, 0.3, 0.18],
+        [-0.58, -0.45, -0.22],
+      ];
+      const obliqueGeo = new THREE.PlaneGeometry(112, 112, 1, 1);
+      this.disposables.push(obliqueGeo);
+      for (let i = 0; i < tier.obliqueSheets; i++) {
+        const m = new THREE.ShaderMaterial({
+          vertexShader: OBLIQUE_NEBULA_VERT,
+          fragmentShader: OBLIQUE_NEBULA_FRAG,
+          transparent: true,
+          depthWrite: false,
+          depthTest: true,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          uniforms: {
+            uIntensity: { value: 0 },
+            uSeed: { value: i === 0 ? 0.17 : 0.63 },
+            ...this.toneUniforms(),
+          },
+        });
+        const mesh = new THREE.Mesh(obliqueGeo, m);
+        mesh.rotation.set(tilts[i][0], tilts[i][1], tilts[i][2]);
+        mesh.renderOrder = i === 0 ? 1.2 : 1.25;
+        mesh.frustumCulled = false;
+        this.galaxy.add(mesh);
+        this.layered.push({ mat: m, weight: 1, kind: 'oblique' });
+        this.disposables.push(m);
+        this.shaderMaterials.push(m);
+      }
+    }
 
     const stars = this.pointsFrom(generateStars(tier.stars), STAR_VERT, STAR_FRAG, THREE.AdditiveBlending, 7);
     stars.renderOrder = 2;
     this.galaxy.add(stars);
+
+    if (tier.heroStars > 0) {
+      const heroStars = this.pointsFrom(generateHeroStars(tier.heroStars), HERO_STAR_VERT, HERO_STAR_FRAG, THREE.AdditiveBlending, 28, {
+        uNear: { value: 6.0 },
+      });
+      heroStars.renderOrder = 2.2;
+      this.galaxy.add(heroStars);
+    }
 
     const nebulae = this.pointsFrom(generateNebulae(tier.nebulae), STAR_VERT, NEBULA_FRAG, THREE.AdditiveBlending, 160);
     (nebulae.material as THREE.ShaderMaterial).uniforms.uTwinkle.value = 0;
@@ -236,22 +318,61 @@ export class GalaxyEngine {
       fragmentShader: CORE_FRAG,
       transparent: true,
       depthWrite: false,
-      depthTest: false,
+      depthTest: true,
       blending: THREE.AdditiveBlending,
-      uniforms: { uIntensity: { value: 0 } },
+      uniforms: { uIntensity: { value: 0 }, uTime: { value: 0 }, ...this.toneUniforms() },
     });
-    (coreMat as any).userData.weight = 1;
     const core = new THREE.Mesh(coreGeo, coreMat);
-    core.scale.setScalar(9);
+    core.scale.setScalar(7.6);
     core.renderOrder = 4;
     core.frustumCulled = false;
     this.galaxy.add(core);
-    this.materials.push(coreMat);
+    this.layered.push({ mat: coreMat, weight: 1, kind: 'core' });
     this.disposables.push(coreGeo, coreMat);
+    this.shaderMaterials.push(coreMat);
+
+    // Dark absorption dust planes silhouette far-side starlight into depth.
+    const absorptionGeo = new THREE.PlaneGeometry(130, 130, 1, 1);
+    this.disposables.push(absorptionGeo);
+    const absorptionY = tier.absorptionPlanes > 1 ? [-0.14, 0.14] : [0];
+    absorptionY.forEach((y, i) => {
+      const m = new THREE.ShaderMaterial({
+        vertexShader: GLOW_VERT,
+        fragmentShader: ABSORPTION_DUST_FRAG,
+        transparent: true,
+        depthWrite: false,
+        depthTest: true,
+        side: THREE.DoubleSide,
+        blending: THREE.NormalBlending,
+        uniforms: { uOpacity: { value: 0 }, uB: { value: PITCH }, uR0: { value: R0 }, ...this.toneUniforms() },
+      });
+      const weight = tier.absorptionPlanes > 1 ? 0.44 : 0.62;
+      const mesh = new THREE.Mesh(absorptionGeo, m);
+      mesh.rotation.x = Math.PI / 2;
+      mesh.position.y = y;
+      mesh.renderOrder = 4.15 + i * 0.1;
+      mesh.frustumCulled = false;
+      this.galaxy.add(mesh);
+      this.layered.push({ mat: m, weight, kind: 'absorption' });
+      this.disposables.push(m);
+      this.shaderMaterials.push(m);
+    });
 
     const dust = this.pointsFrom(generateDust(tier.dust), DUST_VERT, DUST_FRAG, THREE.NormalBlending, 200);
     dust.renderOrder = 5;
     this.galaxy.add(dust);
+
+    // Foreground parallax motes live in scene space and wrap around the live camera.
+    if (tier.motes > 0) {
+      const motes = this.pointsFrom(generateMotes(tier.motes), MOTE_VERT, MOTE_FRAG, THREE.AdditiveBlending, 18, {
+        uCamPos: { value: new THREE.Vector3() },
+        uBoxSize: { value: MOTE_BOX_SIZE },
+      }, false);
+      const mm = motes.material as THREE.ShaderMaterial;
+      motes.renderOrder = 7;
+      this.scene.add(motes);
+      this.moteMat = mm;
+    }
   }
 
   private addFarGalaxies() {
@@ -269,19 +390,50 @@ export class GalaxyEngine {
         fragmentShader: FAR_GALAXY_FRAG,
         transparent: true,
         depthWrite: false,
-        depthTest: false,
+        depthTest: true,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
-        uniforms: { uColor: { value: new THREE.Color().setRGB(hue < 0.5 ? 1 : 0.75, hue < 0.5 ? 0.85 : 0.82, hue < 0.5 ? 0.7 : 1) } },
+        uniforms: {
+          uColor: { value: new THREE.Color().setRGB(hue < 0.5 ? 1 : 0.75, hue < 0.5 ? 0.85 : 0.82, hue < 0.5 ? 0.7 : 1) },
+          ...this.toneUniforms(),
+        },
       });
       const mesh = new THREE.Mesh(geo, m);
       mesh.position.set(r * s * Math.cos(phi), r * u, r * s * Math.sin(phi));
       mesh.rotation.set(R.next() * 6.28, R.next() * 6.28, R.next() * 6.28);
       mesh.scale.setScalar(2.5 + R.next() * 5);
-      mesh.renderOrder = 0;
+      mesh.renderOrder = 0.2;
       this.scene.add(mesh);
       this.disposables.push(m);
+      this.shaderMaterials.push(m);
     }
+  }
+
+  private buildShootingStar() {
+    const enabled = this.opts.shootingStar !== false && !this.opts.reducedMotion && !this.opts.preserveDrawingBuffer && this.quality !== 'low';
+    if (!enabled) return;
+    const geo = new THREE.PlaneGeometry(1, 1);
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: SHOOTING_STAR_VERT,
+      fragmentShader: SHOOTING_STAR_FRAG,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      uniforms: { uProgress: { value: 0 }, uOpacity: { value: 0 }, ...this.toneUniforms() },
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 7.1;
+    mesh.visible = false;
+    // The camera is a scene child so the streak (camera child) inherits the upper-frustum view pose.
+    this.scene.add(this.camera);
+    this.camera.add(mesh);
+    this.shootingStar = mesh;
+    this.shootWait = 9 + this.shootRng.next() * 7;
+    this.disposables.push(geo, mat);
+    this.shaderMaterials.push(mat);
   }
 
   /* ------------------------------------------------------------- input */
@@ -434,6 +586,7 @@ export class GalaxyEngine {
     const el = Math.max(-1.45, Math.min(1.5, lerp(a.elevation, b.elevation, t) + this.drag.el - this.pointer.sy * 0.03));
     const fov = lerp(a.fov ?? 50, b.fov ?? 50, t);
     const shift = lerp(a.shift ?? 0, b.shift ?? 0, t);
+    const explicitSy = lerp(a.shiftY ?? 0, b.shiftY ?? 0, t);
 
     this.camera.position.set(
       target.x + dist * Math.cos(el) * Math.sin(az),
@@ -450,8 +603,10 @@ export class GalaxyEngine {
     // Wide screens slide the galaxy sideways; narrow ones push it below the text instead.
     const narrow = w < 820;
     const sx = narrow ? 0 : shift;
-    const sy = narrow ? Math.abs(shift) * 1.1 : 0;
-    if (Math.abs(sx) > 0.001 || sy > 0.001) this.camera.setViewOffset(w, h, -sx * w, -sy * h, w, h);
+    const sy = narrow
+      ? (Math.abs(explicitSy) > 0.001 ? explicitSy : Math.abs(shift) * 1.1)
+      : explicitSy;
+    if (Math.abs(sx) > 0.001 || Math.abs(sy) > 0.001) this.camera.setViewOffset(w, h, -sx * w, -sy * h, w, h);
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     if (instant) this.shown = p;
@@ -492,7 +647,7 @@ export class GalaxyEngine {
     if (fixedDt === undefined) this.clock.update();
     const dt = Math.min(0.05, fixedDt ?? this.clock.getDelta());
     const reduced = !!this.opts.reducedMotion;
-    this.time += dt;
+    if (!reduced) this.time += dt;
     this.fade = Math.min(1, this.fade + dt / (reduced ? 0.01 : 1.8));
     const fadeIn = smooth(this.fade);
 
@@ -518,21 +673,83 @@ export class GalaxyEngine {
     // Diffuse light dims as we get close (resolved stars take over) and is boosted edge-on.
     const dist = this.camera.position.length();
     const near = THREE.MathUtils.smoothstep(dist, 6, 40);
+    // Attenuate the galactic core up close so `#learning` (dist = 22) preserves swirling filaments.
+    const coreNear = 0.38 + 0.62 * THREE.MathUtils.smoothstep(dist, 14, 48);
     // Auto-exposure: the bulge is very bright up close.
     this.renderer.toneMappingExposure = 0.5 + 0.48 * THREE.MathUtils.smoothstep(dist, 8, 70);
-    for (const m of this.materials) {
-      const base = m.fragmentShader === CORE_FRAG ? 1.0 : 0.95;
-      m.uniforms.uIntensity.value = base * (m as any).userData.weight * fadeIn * (0.45 + 0.55 * near);
+    const exposure = this.renderer.toneMappingExposure;
+    const applyToneMap = this.composer ? 0 : 1;
+    for (const { mat, weight, kind } of this.layered) {
+      if (kind === 'core') {
+        mat.uniforms.uIntensity.value = weight * fadeIn * coreNear;
+        mat.uniforms.uTime.value = this.time;
+      } else if (kind === 'absorption') {
+        mat.uniforms.uOpacity.value = weight * fadeIn * (0.45 + 0.55 * near);
+      } else {
+        mat.uniforms.uIntensity.value = 0.95 * weight * fadeIn * (0.45 + 0.55 * near);
+      }
     }
     for (const m of this.pointMaterials) {
       m.uniforms.uTime.value = this.time;
       m.uniforms.uFade.value = fadeIn;
     }
+    for (const m of this.shaderMaterials) {
+      m.uniforms.uApplyToneMap.value = applyToneMap;
+      m.uniforms.uExposure.value = exposure;
+    }
+    if (this.moteMat) this.moteMat.uniforms.uCamPos.value.copy(this.camera.position);
+    this.updateShootingStar(dt);
+    this.planetSystem.update({
+      time: this.time,
+      dt,
+      fade: fadeIn,
+      camOriginDist: dist,
+      focusAmt: this.focusAmt,
+      exposure,
+      applyToneMap,
+      reducedMotion: reduced,
+    });
     if (this.composer) this.composer.render(dt);
     else this.renderer.render(this.scene, this.camera);
 
     this.opts.onFrame?.(this);
     this.adapt(dt);
+  }
+
+  private updateShootingStar(dt: number) {
+    const mesh = this.shootingStar;
+    if (!mesh) return;
+    const mat = mesh.material as THREE.ShaderMaterial;
+    if (this.shootActive) {
+      this.shootElapsed += dt;
+      const prog = this.shootElapsed / 0.75;
+      if (prog >= 1) {
+        this.shootActive = false;
+        mesh.visible = false;
+        mat.uniforms.uOpacity.value = 0;
+        this.shootWait = 9 + this.shootRng.next() * 7;
+      } else {
+        const env = Math.min(1, prog / 0.15) * Math.min(1, (1 - prog) / 0.25);
+        mat.uniforms.uProgress.value = prog;
+        mat.uniforms.uOpacity.value = Math.max(0, env);
+      }
+      return;
+    }
+    this.shootWait -= dt;
+    if (this.shootWait > 0) return;
+    const d = 12;
+    const hh = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) * d;
+    const r = this.shootRng;
+    // Camera-local placement inside the upper frustum, angled like a falling meteor.
+    mesh.position.set((r.next() - 0.5) * hh * 1.4, hh * (0.42 + r.next() * 0.28), -d);
+    const len = hh * (0.9 + r.next() * 0.5);
+    mesh.scale.set(len, hh * 0.045, 1);
+    mesh.rotation.z = -(0.22 + r.next() * 0.2);
+    mat.uniforms.uProgress.value = 0;
+    mat.uniforms.uOpacity.value = 0;
+    mesh.visible = true;
+    this.shootActive = true;
+    this.shootElapsed = 0;
   }
 
   /** If frames are slow, lower the pixel ratio rather than stutter. */
@@ -585,6 +802,14 @@ export class GalaxyEngine {
     }
     this.bloom?.dispose();
     this.composer?.dispose();
+    if (this.shootingStar) {
+      this.camera.remove(this.shootingStar);
+      this.shootingStar = null;
+    }
+    this.scene.remove(this.camera);
+    this.scene.remove(this.planetSystem.group);
+    this.planetSystem.dispose();
+    this.moteMat = undefined;
     this.disposables.forEach((d) => d.dispose());
     this.renderer.dispose();
   }

@@ -68,9 +68,17 @@ export function kelvinToRgb(k: number): [number, number, number] {
     g = 288.1221695283 * Math.pow(t - 60, -0.0755148492);
     b = 255;
   }
-  const c = [r, g, b].map((v) => Math.pow(Math.min(255, Math.max(0, v)) / 255, 2.2));
-  const m = Math.max(c[0], c[1], c[2]) || 1;
-  return [c[0] / m, c[1] / m, c[2] / m];
+  const c0 = Math.pow(Math.min(255, Math.max(0, r)) / 255, 2.2);
+  const c1 = Math.pow(Math.min(255, Math.max(0, g)) / 255, 2.2);
+  const c2 = Math.pow(Math.min(255, Math.max(0, b)) / 255, 2.2);
+  // Gently boost chroma around luminance so B/O stays crisp blue and K/M stays warm amber.
+  const luma = 0.2126 * c0 + 0.7152 * c1 + 0.0722 * c2;
+  const boost = 1.12;
+  const o0 = Math.max(0, luma + (c0 - luma) * boost);
+  const o1 = Math.max(0, luma + (c1 - luma) * boost);
+  const o2 = Math.max(0, luma + (c2 - luma) * boost);
+  const m = Math.max(o0, o1, o2) || 1;
+  return [o0 / m, o1 / m, o2 / m];
 }
 
 /* ---------------------------------------------------------------- buffers */
@@ -216,7 +224,10 @@ export function generateStars(count: number, seed = 7): PointCloud {
   return c;
 }
 
-/** HII regions: soft pink-red clouds of ionised hydrogen just outside the arm centre. */
+/**
+ * Nocturne Profound 4-hue emission clouds: ~35% deep violet/indigo, ~25% dusty periwinkle,
+ * ~32% warm rose-gold HII, ~8% subtle aurora-mint, with brightness capped for scrim contrast.
+ */
 export function generateNebulae(clumps: number, seed = 11): PointCloud {
   const R = rng(seed);
   const c = cloud(clumps * 9);
@@ -226,10 +237,34 @@ export function generateNebulae(clumps: number, seed = 11): PointCloud {
     const [cx, cy, cz] = armPoint(arm, r, 0.3 + R.gauss() * (1.0 + 0.03 * r), R.gauss() * 0.12);
     const parts = 3 + Math.floor(R.next() * 6);
     const scale = 0.4 + R.next() * 0.8;
+    const zone = R.next();
     for (let p = 0; p < parts; p++) {
-      const hue = R.next();
-      const rgb: [number, number, number] = hue < 0.8 ? [1, 0.3 + R.next() * 0.1, 0.42 + R.next() * 0.12] : [0.55, 0.72, 1];
-      push(c, cx + R.gauss() * scale, cy + R.gauss() * scale * 0.25, cz + R.gauss() * scale, rgb, 0.8 + R.next() * 1.6 * scale, 0.05 + R.next() * 0.11, R.next());
+      const j = R.next();
+      let rgb: [number, number, number];
+      let dim = 1;
+      if (zone < 0.35) {
+        rgb = [0.24 + j * 0.10, 0.13 + j * 0.08, 0.56 + j * 0.18];
+        dim = 0.9;
+      } else if (zone < 0.60) {
+        rgb = [0.42 + j * 0.10, 0.50 + j * 0.10, 0.88 + j * 0.12];
+        dim = 0.95;
+      } else if (zone < 0.92) {
+        rgb = [0.98, 0.48 + j * 0.16, 0.42 + j * 0.16];
+        dim = 1.0;
+      } else {
+        rgb = [0.30 + j * 0.10, 0.82 + j * 0.12, 0.62 + j * 0.16];
+        dim = 0.55;
+      }
+      push(
+        c,
+        cx + R.gauss() * scale,
+        cy + R.gauss() * scale * 0.25,
+        cz + R.gauss() * scale,
+        rgb,
+        0.8 + R.next() * 1.6 * scale,
+        (0.04 + R.next() * 0.09) * dim,
+        R.next(),
+      );
     }
   }
   return c;
@@ -281,6 +316,62 @@ export function generateDust(count: number, seed = 23): PointCloud {
       z += Math.sin(ang) * 0.45 + R.gauss() * 0.12;
       put(x, R.gauss() * 0.08, z, 0.4 + R.next() * 0.8, 0.1 + R.next() * 0.16);
     }
+  }
+  return c;
+}
+
+/** Brightest hero stars along spiral arms + halo, for 4-point optical diffraction spikes. */
+export function generateHeroStars(count: number, seed = 31): PointCloud {
+  const R = rng(seed);
+  const c = cloud(count);
+  for (let i = 0; i < count; i++) {
+    let x: number, y: number, z: number;
+    if (R.next() < 0.72) {
+      const pick = R.next();
+      const arm = pick < 0.34 ? 0 : pick < 0.68 ? 1 : pick < 0.84 ? 2 : 3;
+      const r = R0 + 2 + Math.pow(R.next(), 0.85) * (R_MAX - 10);
+      const w = (1.15 + 0.075 * r) * ARMS[arm].width;
+      [x, y, z] = armPoint(arm, r, R.gauss() * w, R.gauss() * (0.25 + 0.007 * r));
+    } else {
+      const r = 8 + Math.pow(R.next(), 0.55) * 68;
+      const u = R.next() * 2 - 1;
+      const phi = R.next() * Math.PI * 2;
+      const s = Math.sqrt(1 - u * u);
+      x = r * s * Math.cos(phi);
+      y = r * u * 0.75;
+      z = r * s * Math.sin(phi);
+    }
+    const hot = R.next() < 0.52;
+    const k = hot ? 8000 + R.next() * 14000 : 4200 + R.next() * 3500;
+    const rgb = kelvinToRgb(k);
+    if (R.next() < 0.22) {
+      rgb[0] = Math.max(rgb[0], 0.86);
+      rgb[1] *= 0.88;
+    }
+    const bright = 0.45 + Math.pow(R.next(), 1.6) * 0.55;
+    const size = 0.7 + Math.pow(R.next(), 2.2) * 1.9;
+    push(c, x, y, z, rgb, size, bright, R.next());
+  }
+  return c;
+}
+
+export const MOTE_BOX_SIZE = 72;
+
+/** Uniform foreground motes in [-36, 36]^3 for camera-wrapped parallax dust. */
+export function generateMotes(count: number, seed = 43): PointCloud {
+  const R = rng(seed);
+  const c = cloud(count);
+  const half = MOTE_BOX_SIZE * 0.5;
+  for (let i = 0; i < count; i++) {
+    const x = R.next() * MOTE_BOX_SIZE - half;
+    const y = R.next() * MOTE_BOX_SIZE - half;
+    const z = R.next() * MOTE_BOX_SIZE - half;
+    const gold = R.next() < 0.32;
+    const t = R.next();
+    const rgb: [number, number, number] = gold
+      ? [0.98, 0.82 + 0.12 * t, 0.62 + 0.18 * t]
+      : [0.66 + 0.16 * t, 0.74 + 0.14 * t, 1.0];
+    push(c, x, y, z, rgb, 0.45 + R.next() * 1.15, 0.16 + Math.pow(R.next(), 2) * 0.38, R.next());
   }
   return c;
 }

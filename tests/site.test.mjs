@@ -48,8 +48,8 @@ test('every local link, asset and poster in the built site resolves', async (t) 
     const html = await fs.readFile(file, 'utf8');
     const pageUrl = `${origin}${base}/${encode(rel(file, dist))}`;
     for (const tag of html.matchAll(/<(?:a|img|link|script|source|video)\b[^>]*>/gi)) {
-      for (const attr of tag[0].matchAll(/\b(?:href|src|poster)=["']([^"']+)["']/gi)) {
-        const value = attr[1].replace(/&amp;/g, '&');
+      for (const attr of tag[0].matchAll(/\b(?:href|src|srcset|poster)=["']([^"']+)["']/gi)) {
+        const value = attr[1].replace(/&amp;/g, '&').split(',')[0].trim().split(/\s+/)[0];
         if (value.startsWith('#') || value.startsWith('data:') || value.startsWith('mailto:')) continue;
         const url = new URL(value, pageUrl);
         if (url.origin !== origin) continue;
@@ -178,6 +178,8 @@ test('the homepage has one h1, every chapter, and the galaxy stage', async () =>
   assert.equal((home.match(/<h1[\s>]/g) || []).length, 1);
   for (const id of ['top', 'latest', 'building', 'writeups', 'learning', 'now']) assert.ok(home.includes(`id="${id}"`), id);
   assert.ok(home.includes('data-galaxy') && home.includes('/galaxy-poster.webp'));
+  assert.ok(home.includes('/galaxy-poster-mobile.webp'));
   await fs.access(path.join(dist, 'galaxy-poster.webp'));
+  await fs.access(path.join(dist, 'galaxy-poster-mobile.webp'));
   await fs.access(path.join(dist, 'og.jpg'));
 });

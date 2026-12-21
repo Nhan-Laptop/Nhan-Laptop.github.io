@@ -32,25 +32,30 @@ const chapterSection = 'pointer-events-none relative z-10 flex min-h-[76svh] sm:
 ---
 
 <Base starfield={false} bodyClass="home" description={SITE.description} path={url('/')}>
-  <link slot="head" rel="preload" as="image" href={url('/galaxy-poster.webp')} fetchpriority="high" />
+  <link slot="head" rel="preload" as="image" href={url('/galaxy-poster.webp')} media="(min-width: 768px)" fetchpriority="high" />
+  <link slot="head" rel="preload" as="image" href={url('/galaxy-poster-mobile.webp')} media="(max-width: 767.98px)" fetchpriority="high" />
 
   <!-- Z-0 Far Field: fixed WebGL galaxy stage with smooth directional atmospheric scrims -->
   <div class="fixed inset-0 -z-10 bg-void" aria-hidden="true">
-    <img
-      src={url('/galaxy-poster.webp')}
-      alt=""
-      width="1920"
-      height="1080"
-      data-poster
-      class="absolute inset-0 size-full object-cover transition-opacity duration-[1600ms] [object-position:70%_50%] max-md:[object-position:64%_48%] max-md:scale-[1.06]"
-    />
+    <picture data-poster class="absolute inset-0 size-full transition-opacity duration-[1600ms]">
+      <source media="(max-width: 767.98px)" srcset={url('/galaxy-poster-mobile.webp')} width="900" height="1600" />
+      <img
+        src={url('/galaxy-poster.webp')}
+        alt=""
+        width="1920"
+        height="1080"
+        class="size-full object-cover [object-position:70%_50%] max-md:object-center"
+      />
+    </picture>
     <!-- Mobile ethereal nebula tint over the portrait-framed poster -->
     <div
+      data-stage-scrim
       class="pointer-events-none absolute inset-0 md:hidden"
       style="background: radial-gradient(65% 42% at 64% 48%, color-mix(in srgb, var(--color-nebula) 22%, transparent), transparent 70%), radial-gradient(55% 36% at 28% 64%, color-mix(in srgb, var(--color-rose) 14%, transparent), transparent 72%);"
     ></div>
     <!-- Gentle mobile protective veil so copy stays crisp while the nebula sky glows through -->
     <div
+      data-stage-scrim
       class="pointer-events-none absolute inset-0 md:hidden"
       style="background: linear-gradient(180deg, rgb(2 3 9 / 0.55) 0%, rgb(2 3 9 / 0.24) 46%, rgb(2 3 9 / 0.58) 100%);"
     ></div>
@@ -58,6 +63,7 @@ const chapterSection = 'pointer-events-none relative z-10 flex min-h-[76svh] sm:
     <canvas data-galaxy class="absolute inset-0 size-full opacity-0 transition-opacity duration-[1600ms] cursor-grab"></canvas>
     <!-- Desktop directional atmospheric depth veil: light and open so the spiral galaxy shines -->
     <div
+      data-stage-scrim
       class="pointer-events-none absolute inset-0 hidden md:block"
       style="background: linear-gradient(92deg, rgb(2 3 9 / 0.55) 0%, rgb(2 3 9 / 0.26) 38%, rgb(2 3 9 / 0.06) 66%, transparent 88%), linear-gradient(180deg, rgb(2 3 9 / 0.62) 0%, transparent 16%, transparent 78%, rgb(2 3 9 / 0.72) 100%);"
     ></div>
