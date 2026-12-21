@@ -59,7 +59,7 @@ Some attacks we usually meet.
 ![image](https://hackmd.io/_uploads/SybhBKcnWe.png)
 
 
-A buffer overflow occurs when a program writes more data to a memory buffer than it can hold, spilling over into adjacent memory, causing crashes or allowing code execution. As a [DoS attack](https://www.google.com/search?q=DoS+attack&sca_esv=232604508b79d53c&rlz=1C1GCEA_enVN1203VN1203&sxsrf=ANbL-n5m2dg692b9s_KkKLFWiDeQQevjJg%3A1775728561394&ei=sXfXabLbF7TLqfkPyv__-A4&biw=767&bih=695&ved=2ahUKEwjd9Mu4wOCTAxVFnGMGHeFFPMEQgK4QegQIARAB&uact=5&oq=the+concept+of+Buffer+overflow+attacks+of+DoS&gs_lp=Egxnd3Mtd2l6LXNlcnAiLXRoZSBjb25jZXB0IG9mIEJ1ZmZlciBvdmVyZmxvdyBhdHRhY2tzIG9mIERvUzIFEAAY7wUyBRAAGO8FMggQABiiBBiJBTIFEAAY7wVIpCRQ-xBY8SJwA3gBkAEBmAGIBKABwBOqAQgyLjExLjUtMrgBA8gBAPgBAZgCCqACxgbCAgoQABiwAxjWBBhHmAMAiAYBkAYIkgcDMy43oAeCQrIHAzAuN7gHvQbCBwQwLjEwyAcPgAgA&sclient=gws-wiz-serp), this technique **floods a system with excessive data to consume memory, causing software instability or system failure**
+A buffer overflow occurs when a program writes more data to a memory buffer than it can hold, spilling over into adjacent memory, causing crashes or allowing code execution. As a DoS attack, this technique **floods a system with excessive data to consume memory, causing software instability or system failure**
 
 #### Flood attacks
 ![image](https://hackmd.io/_uploads/B1Z6HK5nZx.png)
@@ -87,7 +87,7 @@ Variations and Related Attacks:
 ![image](https://hackmd.io/_uploads/r1xQx8Y5hWx.png)
 
 
-A SYN flood is a type of [Denial-of-Service (DDoS) attack](https://www.google.com/search?q=Denial-of-Service+%28DDoS%29+attack&sca_esv=ac692c75a76bde75&rlz=1C1GCEA_enVN1203VN1203&biw=697&bih=663&sxsrf=ANbL-n6tRJnU4uoIsDCL0oYIr9nLupmROg%3A1775790150662&ei=RmjYaaaGKLW84-EPy9eu6QI&ved=2ahUKEwjd-MrMpuKTAxXqzzgGHYE3LDYQgK4QegQIARAB&uact=5&oq=the+concept+of+SYN+flood+&gs_lp=Egxnd3Mtd2l6LXNlcnAiGXRoZSBjb25jZXB0IG9mIFNZTiBmbG9vZCAyCBAAGIAEGKIEMggQABiABBiiBEjvFFAAWKcTcAB4AZABAJgBjwGgAZACqgEDMC4yuAEDyAEA-AEC-AEBmAICoAKeAsICBxAhGAoYoAGYAwCSBwMwLjKgB68DsgcDMC4yuAeeAsIHAzItMsgHB4AIAQ&sclient=gws-wiz-serp&mstk=AUtExfCxiD8aWR3xxaAfu-_TMzlv-3EVj8S3VjzNoZsc1OWpEu3tYjquylqg6Yh5wsPVDRCUXvlw79C-TB9N78uA2sPpogb71Xir3QZuKBtXLq5xJmvFE6DGWrAdg1XsjfQUIpEFIE0MGXhSS-oo0QoSOsQ9p_cWueT12vJRgsZihfaYzdTohK8ukoqbUZn8Vskv5TUvHSlAmG7IuVHmJumszIlVnvTNuVIYAyQAqt50pSl3tROO6FllhplsrScwSLe22Tazzl2_tWBUvGyN7tKoj5is&csui=3) that exploits the TCP three-way handshake to overwhelm server resources. Attackers send numerous SYN (synchronization) requests, often with spoofed IP addresses, but never send the final ACK (acknowledgment) packet, leaving connections "half-open". This consumes server capacity, preventing legitimate users from connecting
+A SYN flood is a type of Denial-of-Service (DDoS) attack that exploits the TCP three-way handshake to overwhelm server resources. Attackers send numerous SYN (synchronization) requests, often with spoofed IP addresses, but never send the final ACK (acknowledgment) packet, leaving connections "half-open". This consumes server capacity, preventing legitimate users from connecting
 
 ### DoS Mitigation Techniques
 
@@ -100,8 +100,8 @@ There are several techniques to prevent ( we cannot clearly protect our services
 - **Rate Limiting:** Restrict the number of requests a server accepts over a specific time window, which helps mitigate brute force and API-targeting DoS attempts.
 - **Web Application Firewall (WAF):** Deploy a WAF to filter malicious HTTP traffic and protect against application-layer attacks (Layer 7).
 - **Anycast Network Diffusion:** Utilize network providers that use Anycast to spread attack traffic across multiple servers, preventing a single server from becoming overwhelmed.
-- [**Identify and Filter Traffic](https://www.google.com/search?q=Identify+and+Filter+Traffic&sca_esv=ac692c75a76bde75&rlz=1C1GCEA_enVN1203VN1203&biw=697&bih=663&sxsrf=ANbL-n7KoWOhwdhTxtmeO1nuy0u9QikLTA%3A1775790359294&ei=F2nYaanYEbip4-EPkub7kAs&oq=Ho&gs_lp=Egxnd3Mtd2l6LXNlcnAiAkhvKgIIADIEECMYJzIHECMY8AUYJzIEECMYJzIIEAAYgAQYsQMyCxAAGIAEGLEDGIMBMggQLhiABBixAzIIEAAYgAQYsQMyCBAuGIAEGLEDMggQLhiABBixAzILEAAYgAQYigUYsQNIsxhQAFiVCnAGeAGQAQSYAcMBoAH5CaoBAzEuN7gBA8gBAPgBAZgCCqAC1AXCAgsQABiABBiKBRiRAsICBRAuGIAEwgIFEAAYgATCAhAQABiABBiKBRhDGLEDGIMBwgIKEAAYgAQYigUYQ8ICEBAuGIAEGIoFGEMYsQMYgwHCAg0QABiABBiKBRhDGLEDwgIKEC4YgAQYigUYQ8ICEBAuGIAEGIoFGEMYxwEY0QOYAwCSBwM2LjSgB5lksgcDMC40uAesBcIHBTItOS4xyAc9gAgB&sclient=gws-wiz-serp&mstk=AUtExfBF9HgHMcS2fh8mr7H0ItlGSE1jA8yFLL59-22mRZUcReYTDrU-AXL_O6D9lyyGXmBJALD1C8J1u3FLxlHG-2tnZUBOqE2xX-mWB6VBrPV4WQs_CmzvUn8KEDl53t19EkUGq2aJ3uNjKzTWzI7wKeQ1aOxkTh979jpEucztXLDgvfyxiCG6Ua1qY1z0TUs2I3UvVXzeJj7reu-4w7aXwNgXY2Pzs_kgtHcWLYKrHWo8sADcolaRYHckpfWPVQLSHA3C4hk2MonXKTCxLzYG_Ghk&csui=3&ved=2ahUKEwiz-N7vp-KTAxUI1DgGHQNFPXYQgK4QegQIAxAF):** Use tools to analyze traffic patterns in real-time, identifying abnormal requests or "bad traffic" to block.
-- [**Reduce the Attack Surface](https://www.google.com/search?q=Reduce+the+Attack+Surface&sca_esv=ac692c75a76bde75&rlz=1C1GCEA_enVN1203VN1203&biw=697&bih=663&sxsrf=ANbL-n7KoWOhwdhTxtmeO1nuy0u9QikLTA%3A1775790359294&ei=F2nYaanYEbip4-EPkub7kAs&oq=Ho&gs_lp=Egxnd3Mtd2l6LXNlcnAiAkhvKgIIADIEECMYJzIHECMY8AUYJzIEECMYJzIIEAAYgAQYsQMyCxAAGIAEGLEDGIMBMggQLhiABBixAzIIEAAYgAQYsQMyCBAuGIAEGLEDMggQLhiABBixAzILEAAYgAQYigUYsQNIsxhQAFiVCnAGeAGQAQSYAcMBoAH5CaoBAzEuN7gBA8gBAPgBAZgCCqAC1AXCAgsQABiABBiKBRiRAsICBRAuGIAEwgIFEAAYgATCAhAQABiABBiKBRhDGLEDGIMBwgIKEAAYgAQYigUYQ8ICEBAuGIAEGIoFGEMYsQMYgwHCAg0QABiABBiKBRhDGLEDwgIKEC4YgAQYigUYQ8ICEBAuGIAEGIoFGEMYxwEY0QOYAwCSBwM2LjSgB5lksgcDMC40uAesBcIHBTItOS4xyAc9gAgB&sclient=gws-wiz-serp&mstk=AUtExfBF9HgHMcS2fh8mr7H0ItlGSE1jA8yFLL59-22mRZUcReYTDrU-AXL_O6D9lyyGXmBJALD1C8J1u3FLxlHG-2tnZUBOqE2xX-mWB6VBrPV4WQs_CmzvUn8KEDl53t19EkUGq2aJ3uNjKzTWzI7wKeQ1aOxkTh979jpEucztXLDgvfyxiCG6Ua1qY1z0TUs2I3UvVXzeJj7reu-4w7aXwNgXY2Pzs_kgtHcWLYKrHWo8sADcolaRYHckpfWPVQLSHA3C4hk2MonXKTCxLzYG_Ghk&csui=3&ved=2ahUKEwiz-N7vp-KTAxUI1DgGHQNFPXYQgK4QegQIAxAH):** Limit exposure by hiding origin servers behind CDNs or load balancers, restricting direct access to critical infrastructure
+- **Identify and Filter Traffic:** Use tools to analyze traffic patterns in real-time, identifying abnormal requests or "bad traffic" to block.
+- **Reduce the Attack Surface:** Limit exposure by hiding origin servers behind CDNs or load balancers, restricting direct access to critical infrastructure
 
 ## Tor Network - Onion Services
 
@@ -132,7 +132,6 @@ These are the websites with the `.onion` domain. Unlike regular websites, they a
 
 Because neither side knows the other’s IP address, how do they connect? Tor creates a kind of “shady matchmaking” mechanism in six steps. This is the part that our project (OnionFlation) is attacking:
 
-![image](https://hackmd.io/_uploads/rkFwUY92Wl.png)
 
 
 - **Setting up Introduction Points (IPs):** The Onion Service (the server) selects several random nodes on the Tor network to act as its “ambassadors.” The server builds Tor circuits to these nodes and says, “If anyone wants to find me, send a message through here.”
@@ -141,6 +140,94 @@ Because neither side knows the other’s IP address, how do they connect? Tor cr
 - **Creating a Rendezvous Point (RP):** The client randomly selects a node on the Tor network to serve as the “meeting point.” It builds a circuit to that node and gives it a secret value called a rendezvous cookie.
 - **Sending the Introduction (Introduction Phase — THIS IS WHERE WE ATTACK):** The client builds a circuit to the server’s Introduction Point and sends an Introduce message. This message contains the location of the rendezvous point (RP), the secret cookie, and, importantly, the result of your proof-of-work computation.
 - **Rendezvous:** The server receives the introduction through the Introduction Point and verifies that the proof of work is valid. If everything checks out, the server builds a circuit to the rendezvous point chosen by the client and presents the secret cookie. The two sides connect successfully and begin exchanging end-to-end encrypted data through this rendezvous point.
+
+<figure class="duadapt-viz duadapt-viz--minimal" data-duadapt-viz="tor-rendezvous" role="region" aria-label="Interactive diagram: Tor six-step rendezvous topology and introduction flooding at Step 5">
+  <div class="duadapt-viz-head">
+    <div class="duadapt-viz-meta">
+      <span class="duadapt-viz-fig">Fig. 1</span>
+    </div>
+    <p class="duadapt-viz-title">Tor 6-Step Rendezvous &amp; Introduction Flooding</p>
+    <p class="duadapt-viz-bridge">Trace how an anonymous client meets an onion service across six hops—and why Step 5 becomes the introduction-flooding bottleneck.</p>
+  </div>
+  <div class="duadapt-viz-mount" data-viz-mount>
+    <div class="duadapt-viz-stage duadapt-viz-fallback">
+      <svg class="duadapt-viz-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 292" role="img" aria-label="Star-chart sketch of the Tor rendezvous topology with seven nodes: Client, Guard, Middle, IP, Directory, RP, and Onion Service, highlighting a Step 5 introduction-flood path from IP to Onion Service while an honest path waits.">
+        <defs>
+          <marker id="duadapt-v1-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#bcc4d8"></path>
+          </marker>
+          <marker id="duadapt-v1-arrow-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#ffa6c0"></path>
+          </marker>
+        </defs>
+        <rect x="0.5" y="0.5" width="419" height="291" rx="16" fill="#060913" stroke="rgb(224 232 255 / 0.24)" stroke-width="1"></rect>
+        <g fill="none" stroke="#b0c0ff" stroke-width="1.5" stroke-linecap="round">
+          <path d="M 54 132 C 68 110 84 88 96 74" stroke-opacity="0.5" marker-end="url(#duadapt-v1-arrow)"></path>
+          <path d="M 104 84 C 100 130 100 170 104 192" stroke-opacity="0.5"></path>
+          <path d="M 118 202 C 150 158 180 102 198 78" stroke-opacity="0.5" marker-end="url(#duadapt-v1-arrow)"></path>
+          <path d="M 128 218 C 188 206 262 176 304 150" stroke-opacity="0.3"></path>
+          <path d="M 352 78 C 326 150 280 200 234 212" stroke-opacity="0.3"></path>
+          <path d="M 342 60 C 300 52 252 52 230 58" stroke="#ffd093" stroke-opacity="0.6" marker-end="url(#duadapt-v1-arrow)"></path>
+          <path d="M 352 80 C 346 104 338 122 330 132" stroke="#88f2c8" stroke-opacity="0.75" marker-end="url(#duadapt-v1-arrow)"></path>
+        </g>
+        <path d="M 230 70 C 264 86 304 86 340 74" fill="none" stroke="#ffa6c0" stroke-width="2.2" stroke-dasharray="4 5" stroke-linecap="round" marker-end="url(#duadapt-v1-arrow-rose)"></path>
+        <g fill="#ffa6c0">
+          <circle cx="250" cy="79" r="3.2"></circle>
+          <circle cx="270" cy="83" r="3.2"></circle>
+          <circle cx="290" cy="84" r="3.2"></circle>
+          <circle cx="310" cy="82" r="3.2"></circle>
+          <circle cx="326" cy="78" r="3.2"></circle>
+        </g>
+        <text x="288" y="108" text-anchor="middle" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="600" fill="#ffa6c0">Step 5 flood</text>
+        <g>
+          <circle cx="42" cy="144" r="21" fill="none" stroke="#b0c0ff" stroke-opacity="0.32" stroke-width="1.5"></circle>
+          <circle cx="42" cy="144" r="14" fill="#0c1020" stroke="#b0c0ff" stroke-width="1.6"></circle>
+          <circle cx="42" cy="144" r="4.5" fill="#b0c0ff"></circle>
+        </g>
+        <g>
+          <circle cx="104" cy="62" r="21" fill="none" stroke="#b0c0ff" stroke-opacity="0.32" stroke-width="1.5"></circle>
+          <circle cx="104" cy="62" r="14" fill="#0c1020" stroke="#b0c0ff" stroke-width="1.6"></circle>
+          <circle cx="104" cy="62" r="4.5" fill="#b0c0ff"></circle>
+        </g>
+        <g>
+          <circle cx="104" cy="214" r="21" fill="none" stroke="#b0c0ff" stroke-opacity="0.32" stroke-width="1.5"></circle>
+          <circle cx="104" cy="214" r="14" fill="#0c1020" stroke="#b0c0ff" stroke-width="1.6"></circle>
+          <circle cx="104" cy="214" r="4.5" fill="#b0c0ff"></circle>
+        </g>
+        <g>
+          <circle cx="214" cy="62" r="21" fill="none" stroke="#ffd093" stroke-opacity="0.36" stroke-width="1.5"></circle>
+          <circle cx="214" cy="62" r="14" fill="#0c1020" stroke="#ffd093" stroke-width="1.6"></circle>
+          <circle cx="214" cy="62" r="4.5" fill="#ffd093"></circle>
+        </g>
+        <g>
+          <circle cx="214" cy="214" r="21" fill="none" stroke="#959eb8" stroke-opacity="0.34" stroke-width="1.5"></circle>
+          <circle cx="214" cy="214" r="14" fill="#0c1020" stroke="#959eb8" stroke-width="1.6"></circle>
+          <circle cx="214" cy="214" r="4.5" fill="#959eb8"></circle>
+        </g>
+        <g>
+          <circle cx="318" cy="142" r="21" fill="none" stroke="#88f2c8" stroke-opacity="0.34" stroke-width="1.5"></circle>
+          <circle cx="318" cy="142" r="14" fill="#0c1020" stroke="#88f2c8" stroke-width="1.6"></circle>
+          <circle cx="318" cy="142" r="4.5" fill="#88f2c8"></circle>
+        </g>
+        <g>
+          <circle cx="362" cy="62" r="21" fill="none" stroke="#ffd093" stroke-opacity="0.36" stroke-width="1.5"></circle>
+          <circle cx="362" cy="62" r="14" fill="#0c1020" stroke="#ffd093" stroke-width="1.6"></circle>
+          <circle cx="362" cy="62" r="4.5" fill="#ffd093"></circle>
+        </g>
+        <g font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="500" fill="#f4f6fc" text-anchor="middle">
+          <text x="42" y="188">Client</text>
+          <text x="104" y="34">Guard</text>
+          <text x="104" y="258">Middle</text>
+          <text x="214" y="34">IP</text>
+          <text x="214" y="258">Directory</text>
+          <text x="318" y="186">RP</text>
+          <text x="362" y="34">Onion Service</text>
+        </g>
+        <text x="210" y="282" text-anchor="middle" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="500" fill="#ffa6c0">Step 5: introduce flood → Step 6: rendezvous</text>
+      </svg>
+    </div>
+  </div>
+</figure>
 
 ### Challenges of the Rendezvous Protocol 
 
@@ -165,7 +252,6 @@ Because traditional DoS mitigation techniques are difficult to apply to Tor onio
 This mechanism helps reduce the asymmetry between attackers and defenders. In a normal DoS attack, an attacker can cheaply generate a large number of requests, while the service must spend significantly more resources to process them. With client puzzles, each request requires computational effort from the client. A legitimate user only solves a small number of puzzles, so the overhead is acceptable. In contrast, an attacker who wants to send thousands of introduction requests must solve thousands of puzzles, making the attack much more expensive.
 
 In Tor onion services, the mitigation works as follows:
-![image](https://hackmd.io/_uploads/BkkSqzs0Zl.png)
 
 
 1. **The onion service publishes puzzle parameters**
@@ -194,12 +280,76 @@ In Tor onion services, the mitigation works as follows:
 
 The benefit of this approach is that it preserves anonymity. The onion service does not need to know the client’s IP address, identity, location, or reputation. It only checks whether the client has performed enough computational work. This makes PoW more compatible with Tor than IP blocking, CAPTCHA, cloud firewalls, or traditional rate limiting.
 
+<figure class="duadapt-viz duadapt-viz--bench" data-duadapt-viz="pow-queue" role="region" aria-label="Interactive diagram: Proof-of-Work asymmetry between a legitimate client and a flooding attacker, cheap verification gate, and congestion-aware priority queue">
+  <div class="duadapt-viz-head">
+    <div class="duadapt-viz-meta">
+      <span class="duadapt-viz-fig">Fig. 2</span>
+    </div>
+    <p class="duadapt-viz-title">Proof-of-Work Asymmetry &amp; Priority Queue</p>
+    <p class="duadapt-viz-bridge">Every request pays computational work before cheap verification; under congestion, higher puzzle effort rises to the head of the priority queue.</p>
+  </div>
+  <div class="duadapt-viz-mount" data-viz-mount>
+    <div class="duadapt-viz-stage duadapt-viz-fallback">
+      <svg class="duadapt-viz-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 256" role="img" aria-label="Bench sketch showing a legitimate client solving one puzzle and a flooding attacker paying N puzzles, both reaching a cheap verification gate, then entering a six-slot priority queue sorted so higher puzzle effort sits closest to the onion service.">
+        <defs>
+          <marker id="duadapt-v2-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#bcc4d8"></path>
+          </marker>
+        </defs>
+        <rect x="0.5" y="0.5" width="419" height="255" rx="16" fill="#060913" stroke="rgb(224 232 255 / 0.24)" stroke-width="1"></rect>
+        <text x="18" y="34" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="600" fill="#88f2c8">Legitimate Client</text>
+        <rect x="18" y="46" width="86" height="10" rx="5" fill="#88f2c8" fill-opacity="0.85"></rect>
+        <text x="114" y="57" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#bcc4d8">1 puzzle</text>
+        <text x="18" y="94" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="600" fill="#ffa6c0">Flooding Attacker</text>
+        <rect x="18" y="104" width="86" height="42" rx="6" fill="#ffa6c0" fill-opacity="0.16" stroke="#ffa6c0" stroke-opacity="0.5"></rect>
+        <g fill="#ffa6c0" fill-opacity="0.82">
+          <rect x="25" y="111" width="72" height="4" rx="2"></rect>
+          <rect x="25" y="119" width="72" height="4" rx="2"></rect>
+          <rect x="25" y="127" width="72" height="4" rx="2"></rect>
+          <rect x="25" y="135" width="72" height="4" rx="2"></rect>
+        </g>
+        <text x="114" y="131" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#bcc4d8">N puzzles</text>
+        <g fill="none" stroke="#bcc4d8" stroke-width="1.6" stroke-linecap="round" marker-end="url(#duadapt-v2-arrow)">
+          <path d="M 182 54 C 194 56 204 62 212 72"></path>
+          <path d="M 182 122 C 194 120 204 112 212 104"></path>
+          <path d="M 264 118 L 264 158"></path>
+        </g>
+        <rect x="214" y="52" width="100" height="64" rx="14" fill="#0c1020" stroke="#ffd093" stroke-opacity="0.6" stroke-width="1.4"></rect>
+        <text x="264" y="79" text-anchor="middle" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="600" fill="#ffd093">Verify Gate</text>
+        <text x="264" y="101" text-anchor="middle" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#f4f6fc">✓ cheap</text>
+        <text x="18" y="160" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="500" fill="#bcc4d8">Priority Queue</text>
+        <g>
+          <rect x="14" y="176" width="40" height="44" rx="10" fill="#0c1020" stroke="#ffa6c0" stroke-opacity="0.5"></rect>
+          <rect x="58" y="176" width="40" height="44" rx="10" fill="#0c1020" stroke="#ffa6c0" stroke-opacity="0.5"></rect>
+          <rect x="102" y="176" width="40" height="44" rx="10" fill="#0c1020" stroke="#ffa6c0" stroke-opacity="0.5"></rect>
+          <rect x="146" y="176" width="40" height="44" rx="10" fill="#0c1020" stroke="#88f2c8" stroke-opacity="0.55"></rect>
+          <rect x="190" y="176" width="40" height="44" rx="10" fill="#0c1020" stroke="#88f2c8" stroke-opacity="0.55"></rect>
+          <rect x="234" y="176" width="40" height="44" rx="10" fill="#0c1020" stroke="#ffd093" stroke-opacity="0.65"></rect>
+        </g>
+        <g font-family="'JetBrains Mono Variable', ui-monospace, monospace" font-size="16" text-anchor="middle">
+          <text x="34" y="204" fill="#ffa6c0">^</text>
+          <text x="78" y="204" fill="#ffa6c0">^^</text>
+          <text x="122" y="204" fill="#ffa6c0">^</text>
+          <text x="166" y="204" fill="#88f2c8">^^</text>
+          <text x="210" y="204" fill="#88f2c8">^^^</text>
+          <text x="254" y="204" fill="#ffd093">^^^</text>
+        </g>
+        <path d="M 278 198 L 310 198" fill="none" stroke="#bcc4d8" stroke-width="1.6" stroke-linecap="round" marker-end="url(#duadapt-v2-arrow)"></path>
+        <rect x="316" y="176" width="88" height="44" rx="10" fill="#12172c" stroke="#88f2c8" stroke-opacity="0.55"></rect>
+        <text x="360" y="194" text-anchor="middle" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="500" fill="#f4f6fc">Onion</text>
+        <text x="360" y="212" text-anchor="middle" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="500" fill="#f4f6fc">Service</text>
+        <text x="210" y="244" text-anchor="middle" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#bcc4d8">Higher puzzle effort → higher priority under congestion</text>
+      </svg>
+    </div>
+  </div>
+</figure>
+
 Although client puzzles are currently the most practical DoS mitigation for Tor onion services, recent research shows that the difficulty update mechanism itself can become a new attack surface. The ONIONFLATION attack manipulates the service into increasing the suggested puzzle difficulty for all clients, even when the service is not truly congested. As a result, legitimate clients are forced to solve unnecessarily difficult puzzles, causing long waiting times or timeouts.
 
 Therefore, the problem is not simply “using PoW or not.” The real challenge is designing a difficulty update algorithm that can balance two goals: resisting real congestion attacks and avoiding artificial difficulty inflation.
 
 
-## DUA (Denial-of-service (DoS) Use and Abuse mitigation) Algorithm
+## Difficulty Update Algorithm (DUA)
 
 ### Current Onion Puzzle Design
 Overview of the client puzzle mechanism in Tor
@@ -212,10 +362,10 @@ Illustration of the current difficulty update algorithm:
 
 $D_{sug}[n]$: The suggested puzzle difficulty at round n.
 
-$D_{max−trim}[n]$$: The highest puzzle difficulty of trimmed requests during round n
+$D_{\text{max-trim}}[n]$: The highest puzzle difficulty of trimmed requests during round n
 - Trimming can occur when requests that are too
 old (i.e., enqueued more than 15 seconds earlier) are dequeued.
-- The queue reaches its capacity (i.e., 16,384 or 17,500 requests, depending on the configuration
+- The queue reaches its capacity (i.e., 16,384 or 17,500 requests, depending on the configuration)
 $\rightarrow$ the service discards half of the queue.
 
 $\sum{D_{enqueued}[n]}$: The sum of all puzzle difficulties of enqueued requests during round n.
@@ -284,7 +434,6 @@ The ONIONFLATION attack consists of four main strategies:
 - Choking attack.
 - Maintenance attack.
 
-![image](https://hackmd.io/_uploads/SkdAmQjAbl.png)
 
 
 
@@ -312,6 +461,62 @@ The ONIONFLATION attack consists of four main strategies:
    Once the suggested difficulty has been inflated, the attacker needs to keep it high. Surprisingly, this can be done cheaply by sending only a small number of zero-difficulty requests. The current DUA may decide to maintain the difficulty if the queue is not almost empty, without considering whether the remaining requests actually have meaningful difficulty.
 
    Therefore, the attacker can maintain the inflated difficulty with very low computational cost.
+
+<figure class="duadapt-viz duadapt-viz--centerpiece" data-duadapt-viz="onionflation" role="region" aria-label="Interactive centerpiece diagram: four ONIONFLATION attack strategies that exploit legacy DUA symptoms to inflate suggested puzzle difficulty">
+  <div class="duadapt-viz-head">
+    <div class="duadapt-viz-meta">
+      <span class="duadapt-viz-fig">Fig. 3</span>
+      <span class="duadapt-viz-disclaimer">Conceptual / Illustrative Simulation (not experimental paper data)</span>
+    </div>
+    <p class="duadapt-viz-title">ONIONFLATION — 4 Symptom-Exploiting Attack Strategies</p>
+    <p class="duadapt-viz-bridge">Explore how crafted request timing and queue symptoms artificially inflate suggested difficulty D_sug[n] in the legacy DUA.</p>
+  </div>
+  <div class="duadapt-viz-mount" data-viz-mount>
+    <div class="duadapt-viz-stage duadapt-viz-fallback">
+      <svg class="duadapt-viz-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 252" role="img" aria-label="Centerpiece sketch of four ONIONFLATION strategies: End-rush bursts at round end, Temporary-turmoil queue trimming that inflates the difficulty sum, Choking with high-difficulty half-open circuits, and Maintenance with cheap probes keeping difficulty high.">
+        <rect x="0.5" y="0.5" width="419" height="251" rx="16" fill="#060913" stroke="rgb(224 232 255 / 0.24)" stroke-width="1"></rect>
+        <rect x="12" y="16" width="193" height="108" rx="14" fill="#0c1020" stroke="rgb(224 232 255 / 0.24)"></rect>
+        <text x="24" y="42" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="600" fill="#ffa6c0">1. End-rush</text>
+        <line x1="24" y1="76" x2="190" y2="76" stroke="rgb(224 232 255 / 0.24)" stroke-width="1.5" stroke-linecap="round"></line>
+        <line x1="174" y1="58" x2="174" y2="88" stroke="#ffa6c0" stroke-width="2" stroke-linecap="round"></line>
+        <g fill="#ffa6c0">
+          <circle cx="146" cy="76" r="3.5"></circle>
+          <circle cx="156" cy="76" r="3.5"></circle>
+          <circle cx="166" cy="76" r="3.5"></circle>
+        </g>
+        <text x="24" y="109" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#bcc4d8">burst at round end</text>
+        <rect x="215" y="16" width="193" height="108" rx="14" fill="#0c1020" stroke="rgb(224 232 255 / 0.24)"></rect>
+        <text x="227" y="42" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="600" fill="#ffa6c0">2. Temporary-turmoil</text>
+        <g fill="#ffa6c0" fill-opacity="0.75">
+          <rect x="227" y="62" width="26" height="20" rx="5"></rect>
+          <rect x="258" y="62" width="26" height="20" rx="5"></rect>
+          <rect x="289" y="62" width="26" height="20" rx="5"></rect>
+        </g>
+        <rect x="320" y="62" width="26" height="20" rx="5" fill="none" stroke="#bcc4d8" stroke-dasharray="4 4"></rect>
+        <rect x="351" y="62" width="26" height="20" rx="5" fill="none" stroke="#bcc4d8" stroke-dasharray="4 4"></rect>
+        <line x1="344" y1="54" x2="392" y2="92" stroke="#ffa6c0" stroke-width="2" stroke-linecap="round"></line>
+        <text x="227" y="109" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#bcc4d8">trim inflates ΣD</text>
+        <rect x="12" y="134" width="193" height="108" rx="14" fill="#0c1020" stroke="rgb(224 232 255 / 0.24)"></rect>
+        <text x="24" y="160" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="600" fill="#ffa6c0">3. Choking</text>
+        <rect x="24" y="174" width="64" height="10" rx="5" fill="#88f2c8" fill-opacity="0.55" stroke="#88f2c8" stroke-opacity="0.7"></rect>
+        <rect x="94" y="174" width="64" height="10" rx="5" fill="none" stroke="#ffa6c0" stroke-dasharray="4 4"></rect>
+        <line x1="24" y1="194" x2="150" y2="194" stroke="rgb(224 232 255 / 0.18)" stroke-width="1.5" stroke-dasharray="3 5"></line>
+        <text x="24" y="227" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#bcc4d8">half-open circuits</text>
+        <rect x="215" y="134" width="193" height="108" rx="14" fill="#0c1020" stroke="rgb(224 232 255 / 0.24)"></rect>
+        <text x="227" y="160" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="600" fill="#ffa6c0">4. Maintenance</text>
+        <line x1="227" y1="178" x2="392" y2="178" stroke="#ffa6c0" stroke-width="2" stroke-linecap="round"></line>
+        <g fill="#bcc4d8">
+          <circle cx="240" cy="194" r="3.2"></circle>
+          <circle cx="270" cy="194" r="3.2"></circle>
+          <circle cx="300" cy="194" r="3.2"></circle>
+          <circle cx="330" cy="194" r="3.2"></circle>
+          <circle cx="360" cy="194" r="3.2"></circle>
+        </g>
+        <text x="227" y="227" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#bcc4d8">probes keep D high</text>
+      </svg>
+    </div>
+  </div>
+</figure>
 
 ## The Suggestion Update in DUA Algorithm
 ![image](https://hackmd.io/_uploads/BJoQE7sAbl.png)
@@ -347,9 +552,7 @@ The new DUA uses the following values:
 
 First, the algorithm calculates the adjusted dequeue rate:
 
-```text
-μ_adjust[n] = rend_handled[n] / (T_round × δ)
-```
+$$\mu_{\text{adjust}}[n] = \frac{\text{rend}_{\text{handled}}[n]}{T_{\text{round}} \cdot \delta}$$
 
 Here, `T_round` is the duration of one update round.
 
@@ -359,9 +562,7 @@ This value shows how many requests were processed per second, after applying the
 
 Next, the algorithm calculates the average difficulty of the handled requests:
 
-```text
-D̄_handled[n] = ΣD_handled[n] / rend_handled[n]
-```
+$$\bar{D}_{\text{handled}}[n] = \frac{\sum D_{\text{handled}}[n]}{\text{rend}_{\text{handled}}[n]}$$
 
 This value means: on average, how difficult were the puzzles that clients solved in the last round?
 
@@ -371,10 +572,7 @@ The algorithm uses this average value as the base for the next difficulty. This 
 
 There is one special case:
 
-```text
-if D̄_handled[n] = 0 and μ_adjust[n] > μ_target:
-    D_sug[n+1] = 8
-```
+$$\begin{aligned} &\text{if }\bar{D}_{\text{handled}}[n] = 0 \text{ and}\\ &\quad \mu_{\text{adjust}}[n] > \mu_{\text{target}}\\ &\quad \implies D_{\text{sug}}[n+1] = 8 \end{aligned}$$
 
 This happens when the current puzzle difficulty is still 0, but the service is already processing more requests than the target rate.
 
@@ -384,9 +582,7 @@ In this case, the algorithm immediately sets the next suggested difficulty to 8.
 
 In the normal case, the next suggested difficulty is calculated as:
 
-```text
-D_sug[n+1] = (μ_adjust[n] / μ_target) × D̄_handled[n]
-```
+$$D_{\text{sug}}[n+1] = \frac{\mu_{\text{adjust}}[n]}{\mu_{\text{target}}} \cdot \bar{D}_{\text{handled}}[n]$$
 
 This is the most important part of the new DUA.
 
@@ -406,6 +602,10 @@ The new DUA is harder to trick because it focuses on the actual processing rate 
 
 Because of this, short bursts of fake traffic are less likely to make the service increase the puzzle difficulty too much. At the same time, the service can still increase the difficulty when there is real flooding traffic.
 
+:::info
+**Continue to DUAdapt (Accepted · ACM AsiaCCS '27).** Even the rate-based DUA still depends on a single fixed sensitivity parameter $\delta$. See [DUAdapt: Adapting Puzzle Sensitivity from Service Telemetry](../projects/project-duadapt.html) for the fixed-$\delta$ trade-off explorer and our conceptual RL/PPO adaptation overview.
+:::
+
  
 
 > Thanks for reading. 
@@ -414,5 +614,5 @@ Because of this, short bursts of fake traffic are less likely to make the servic
 ## References 
 
 
-1. https://spec.torproject.org/intro/index.html
-2. https://www.usenix.org/system/files/usenixsecurity25-lee.pdf
+1. **Tor Project.** [Tor Onion Service Introduction Protocol (including Proof-of-Work)](https://spec.torproject.org/intro/index.html).
+2. **Lee et al.** [Onions Got Puzzled: On the Challenges of Mitigating Denial-of-Service Problems in Tor Onion Services](https://www.usenix.org/system/files/usenixsecurity25-lee.pdf). USENIX Security '25.

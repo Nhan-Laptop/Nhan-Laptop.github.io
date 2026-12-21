@@ -37,6 +37,9 @@ const related = summaries
   .map((x) => x.p);
 
 const s = toSummary(post);
+const rawBody = post.body ?? '';
+const hasDuadaptSim = /data-duadapt-sim(?=[\s=>])/.test(rawBody);
+const hasDuadaptViz = /data-duadapt-viz(?=[\s=>])/.test(rawBody);
 ---
 
 <Article
@@ -54,6 +57,8 @@ const s = toSummary(post);
   prev={prev}
   next={next}
   related={related}
+  hasDuadaptSim={hasDuadaptSim}
+  hasDuadaptViz={hasDuadaptViz}
 >
   <Content />
 </Article>

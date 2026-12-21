@@ -504,6 +504,11 @@ export function renderPost(raw: string, publicDir: string, postDir: string): Ren
     .replace(/<table>/g, '<div class="table-wrap"><table>')
     .replace(/<\/table>/g, '</table></div>');
 
-  const words = body.replace(/```[\s\S]*?```/g, ' ').split(/\s+/).filter(Boolean).length;
+  const words = body
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/<svg\b[\s\S]*?<\/svg>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean).length;
   return { html, headings, title, words };
 }
