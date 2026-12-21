@@ -371,7 +371,7 @@ export function generateMotes(count: number, seed = 43): PointCloud {
     const rgb: [number, number, number] = gold
       ? [0.98, 0.82 + 0.12 * t, 0.62 + 0.18 * t]
       : [0.66 + 0.16 * t, 0.74 + 0.14 * t, 1.0];
-    push(c, x, y, z, rgb, 0.45 + R.next() * 1.15, 0.16 + Math.pow(R.next(), 2) * 0.38, R.next());
+    push(c, x, y, z, rgb, 0.45 + R.next() * 1.15, 0.22 + Math.pow(R.next(), 2) * 0.44, R.next());
   }
   return c;
 }

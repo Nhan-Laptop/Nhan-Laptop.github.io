@@ -117,7 +117,7 @@ async function bootWebGL() {
       preserveDrawingBuffer: posterMode,
       reducedMotion: reduced,
       interactive: true,
-      spin: 0.012,
+      spin: 0.040,
       planets: 'home',
       shootingStar: !posterMode,
       onFrame: (e) => {

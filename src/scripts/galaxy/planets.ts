@@ -23,6 +23,8 @@ export interface PlanetSystem {
 
 const NOISE3 = /* glsl */ `float h13(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}float n3(vec3 p){vec3 i=floor(p),f=fract(p);vec3 u=f*f*(3.-2.*f);return mix(mix(mix(h13(i),h13(i+vec3(1,0,0)),u.x),mix(h13(i+vec3(0,1,0)),h13(i+vec3(1,1,0)),u.x),u.y),mix(mix(h13(i+vec3(0,0,1)),h13(i+vec3(1,0,1)),u.x),mix(h13(i+vec3(0,1,1)),h13(i+vec3(1,1,1)),u.x),u.y),u.z);}float fbm(vec3 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*n3(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return v;}float rdg(vec3 p){float v=0.,a=.5;for(int i=0;i<3;i++){float n=1.-abs(n3(p)*2.-1.);v+=a*n*n;p=p*2.07+vec3(4.1,1.3,7.7);a*=.5;}return v;}`;
 
+const ROT_Y = /* glsl */ `vec3 rotY(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(v.x*c+v.z*s,v.y,-v.x*s+v.z*c);}`;
+
 const RING_FN = /* glsl */ `float ringDens(float x){if(x<.0||x>1.)return .0;float c=.28*smoothstep(.0,.05,x)*(1.-smoothstep(.19,.24,x));float b=.92*smoothstep(.22,.28,x)*(1.-smoothstep(.585,.62,x));float a=.62*smoothstep(.665,.71,x)*(1.-smoothstep(.95,1.,x));float ed=(x-.86)/.011;float encke=1.-.85*exp(-ed*ed);return(c+b+a)*encke;}float ringShadow(vec3 P,vec3 L,float rin,float rout){if(abs(L.y)<1e-4)return 1.;float t= -P.y/L.y;if(t<=.0)return 1.;vec3 Q=P+t*L;float x=(length(Q.xz)-rin)/(rout-rin);return 1.-ringDens(x)*.88;}`;
 
 const VARY = /* glsl */ `varying vec3 vN;varying vec3 vWN;varying vec3 vWP;`;
@@ -39,17 +41,24 @@ const ATMO_VERT = /* glsl */ `varying vec3 vWN;varying vec3 vWP;void main(){vWN=
 
 const ATMO_FRAG = /* glsl */ `varying vec3 vWN;varying vec3 vWP;uniform vec3 uLightW;uniform float uVisibility;uniform float uFade;uniform float uStrength;uniform vec3 uColA;uniform vec3 uColB;${TONE_MAP_CHUNK}void main(){vec3 WN=normalize(vWN);vec3 V=normalize(cameraPosition-vWP);float ndv=abs(dot(WN,V));float halo=smoothstep(.0,.30,ndv)*(1.-smoothstep(.33,.44,ndv));halo*=halo;float lit=smoothstep(-.25,.65,dot(WN,normalize(uLightW)));vec3 col=mix(uColB,uColA,lit)*halo*uStrength*uVisibility*uFade;gl_FragColor=vec4(applyLowTierAdditive(col),1.);}`;
 
-const GIANT_FRAG = /* glsl */ `${VARY}varying vec3 vP;${UL}uniform float uTime;uniform vec3 uColA;uniform vec3 uColB;uniform vec3 uColC;uniform vec3 uColD;uniform vec2 uRing;uniform float uBand;uniform float uStorm;${TONE_MAP_CHUNK}${NOISE3}${RING_FN}void main(){vec3 N=normalize(vN);vec3 L=normalize(uLight);vec3 WN=normalize(vWN);vec3 V=normalize(cameraPosition-vWP);vec3 p=N*2.2;float w1=fbm(p+vec3(.0,uTime*.008,.0));float w2=fbm(p*2.1+vec3(5.2,1.3,7.4));float lat=N.y+(w1-.5)*.16+(w2-.5)*.05;float band=.5+.5*sin(lat*uBand+sin(lat*uBand*.5)*1.3+w1*3.);float fine=fbm(vec3(N.x*5.5+w2*1.5,lat*24.,N.z*5.5-w1*1.5));vec3 alb=mix(uColB,uColA,smoothstep(.24,.80,band*.66+fine*.52));alb=mix(alb,uColC,smoothstep(.54,.9,fine)*.44);if(uStorm>.5){vec3 sd=normalize(vec3(.34,.06,.94));float ang=acos(clamp(dot(N,sd),-1.,1.));vec3 t1=normalize(cross(sd,vec3(.0,1.,.0)));vec3 t2=cross(sd,t1);float rot=atan(dot(N,t2),dot(N,t1)+1e-6);float sp=.5+.5*sin(ang*28.-rot*2.5-uTime*.25+fbm(N*6.)*2.);vec3 sc=mix(vec3(.66,.46,.30),vec3(.56,.22,.12),sp);alb=mix(alb,sc,exp(-ang*ang*7.5)*.86);}float ndl=dot(N,L);float dif=max(ndl,.0);float soft=smoothstep(-.18,.6,ndl);vec3 col=alb*(.015+.84*dif);col+=vec3(.008,.010,.030)*(.5+.5*alb.g);float fres=pow(clamp(1.-dot(WN,V),.0,1.),3.2);col+=mix(vec3(.05,.06,.18),uColD,soft)*fres*.40;col*=ringShadow(vP,L,uRing.x,uRing.y);${OUT}`;
+const GIANT_FRAG = /* glsl */ `${VARY}varying vec3 vP;${UL}uniform float uTime;uniform float uSpin;uniform float uJet;uniform vec3 uColA;uniform vec3 uColB;uniform vec3 uColC;uniform vec3 uColD;uniform vec2 uRing;uniform float uBand;uniform float uStorm;${TONE_MAP_CHUNK}${NOISE3}${ROT_Y}${RING_FN}void main(){vec3 N=normalize(vN);vec3 L=normalize(uLight);vec3 WN=normalize(vWN);vec3 V=normalize(cameraPosition-vWP);vec3 S=rotY(N,uTime*(uSpin+uJet*sin(N.y*9.)));vec3 p=S*2.2;float w1=fbm(p+vec3(.0,uTime*.008,.0));float w2=fbm(p*2.1+vec3(5.2,1.3,7.4));float lat=N.y+(w1-.5)*.16+(w2-.5)*.05;float band=.5+.5*sin(lat*uBand+sin(lat*uBand*.5)*1.3+w1*3.);float fine=fbm(vec3(S.x*5.5+w2*1.5,lat*24.,S.z*5.5-w1*1.5));vec3 alb=mix(uColB,uColA,smoothstep(.24,.80,band*.66+fine*.52));alb=mix(alb,uColC,smoothstep(.54,.9,fine)*.44);if(uStorm>.5){vec3 sd=normalize(vec3(.34,.06,.94));float ang=acos(clamp(dot(S,sd),-1.,1.));vec3 t1=normalize(cross(sd,vec3(.0,1.,.0)));vec3 t2=cross(sd,t1);float rot=atan(dot(S,t2),dot(S,t1)+1e-6);float sp=.5+.5*sin(ang*28.-rot*2.5-uTime*.85+fbm(S*6.)*2.);vec3 sc=mix(vec3(.66,.46,.30),vec3(.56,.22,.12),sp);alb=mix(alb,sc,exp(-ang*ang*7.5)*.86);}float ndl=dot(N,L);float dif=max(ndl,.0);float soft=smoothstep(-.18,.6,ndl);vec3 col=alb*(.015+.84*dif);col+=vec3(.008,.010,.030)*(.5+.5*alb.g);float fres=pow(clamp(1.-dot(WN,V),.0,1.),3.2);col+=mix(vec3(.05,.06,.18),uColD,soft)*fres*.40;col*=ringShadow(vP,L,uRing.x,uRing.y);${OUT}`;
 
-const VESPER_FRAG = /* glsl */ `${VARY}${UL}uniform vec3 uLightW;uniform float uTime;${TONE_MAP_CHUNK}${NOISE3}void main(){vec3 N=normalize(vN);vec3 WN=normalize(vWN);vec3 L=normalize(uLight);vec3 LW=normalize(uLightW);vec3 V=normalize(cameraPosition-vWP);float warp=fbm(N*2.0+vec3(1.3,4.7,2.2));float rid=rdg(N*3.4+warp*.85);float ice=fbm(N*4.2-warp*.9);float ndl=dot(N,L);float dif=max(ndl,.0);float soft=smoothstep(-.22,.52,ndl);vec3 alb=mix(vec3(.020,.045,.11),vec3(.24,.40,.58),smoothstep(.24,.84,rid*.7+ice*.3));alb=mix(alb,vec3(.38,.56,.74),smoothstep(.60,.92,rid)*.35);vec3 col=alb*(.014+.84*dif);vec3 H=normalize(LW+V);float spec=pow(max(dot(WN,H),.0),26.)*smoothstep(.08,.55,dot(WN,LW))*(.4+.6*rid);col+=vec3(.45,.66,.86)*spec*.36;col+=vec3(.006,.010,.028)*(.5+.5*N.y);float fres=pow(clamp(1.-dot(WN,V),.0,1.),3.2);col+=mix(vec3(.06,.10,.26),vec3(.34,.60,.74),soft)*fres*.48;float pole=smoothstep(.56,.88,abs(N.y));float rib=.5+.5*sin(atan(N.z,N.x+1e-6)*4.+N.y*9.+uTime*.45+warp*2.8);float curtain=pow(rib,2.6)*smoothstep(.28,.82,fbm(N*2.6+vec3(.0,uTime*.06,.0)));float night=1.-smoothstep(-.18,.12,ndl);float amt=pole*curtain*night;vec3 aur=mix(vec3(.20,.82,.54),vec3(.30,.46,.95),.5+.5*sin(uTime*.21+N.z*3.));col+=min(aur*amt*.75,vec3(0.55));${OUT}`;
+const VESPER_FRAG = /* glsl */ `${VARY}${UL}uniform vec3 uLightW;uniform float uTime;uniform float uSpin;${TONE_MAP_CHUNK}${NOISE3}${ROT_Y}void main(){vec3 N=normalize(vN);vec3 WN=normalize(vWN);vec3 L=normalize(uLight);vec3 LW=normalize(uLightW);vec3 V=normalize(cameraPosition-vWP);vec3 S=rotY(N,uTime*uSpin);float warp=fbm(S*2.0+vec3(1.3,4.7,2.2));float rid=rdg(S*3.4+warp*.85);float ice=fbm(S*4.2-warp*.9);float ndl=dot(N,L);float dif=max(ndl,.0);float soft=smoothstep(-.22,.52,ndl);vec3 alb=mix(vec3(.020,.045,.11),vec3(.24,.40,.58),smoothstep(.24,.84,rid*.7+ice*.3));alb=mix(alb,vec3(.38,.56,.74),smoothstep(.60,.92,rid)*.35);vec3 col=alb*(.014+.84*dif);vec3 H=normalize(LW+V);float spec=pow(max(dot(WN,H),.0),26.)*smoothstep(.08,.55,dot(WN,LW))*(.4+.6*rid);col+=vec3(.45,.66,.86)*spec*.36;col+=vec3(.006,.010,.028)*(.5+.5*N.y);float fres=pow(clamp(1.-dot(WN,V),.0,1.),3.2);col+=mix(vec3(.06,.10,.26),vec3(.34,.60,.74),soft)*fres*.48;float pole=smoothstep(.56,.88,abs(N.y));float rib=.5+.5*sin(atan(S.z,S.x+1e-6)*4.+S.y*9.+uTime*1.15+.5*sin(uTime*.72)+warp*2.8);float curtain=pow(max(rib,.0),2.6)*smoothstep(.28,.82,fbm(S*2.6+vec3(.0,uTime*.72,.0)));float night=1.-smoothstep(-.18,.12,ndl);float amt=pole*curtain*night;vec3 aur=mix(vec3(.20,.82,.54),vec3(.30,.46,.95),.5+.5*sin(uTime*.72+S.z*3.));col+=min(aur*amt*.75,vec3(0.55));${OUT}`;
 
-const CINDER_FRAG = /* glsl */ `${VARY}${UL}${TONE_MAP_CHUNK}${NOISE3}void main(){vec3 N=normalize(vN);vec3 L=normalize(uLight);vec3 WN=normalize(vWN);vec3 V=normalize(cameraPosition-vWP);float ndl=dot(N,L);float dif=max(ndl,.0);vec3 q=N*3.8+vec3(.4,1.9,2.7);float warp=fbm(q*1.3);float ridge=rdg(q+warp*1.1);float basalt=fbm(q*3.1+ridge*1.5);vec3 obs=mix(vec3(.016,.014,.024),vec3(.085,.070,.075),ridge*.65+basalt*.35);vec3 col=obs*(.03+.95*dif);float vein=rdg(N*6.+warp*2.2);float fissure=smoothstep(.64,.88,vein)*smoothstep(.38,.76,basalt*.6+vein*.4);vec3 lava=mix(vec3(.95,.58,.24),vec3(.92,.34,.48),smoothstep(.3,.78,fbm(N*4.2+3.)));float night=1.-smoothstep(-.1,.45,ndl);vec3 emit=min(lava*fissure*(.38+.58*night+.20*dif),vec3(0.92));col+=emit;float fres=pow(clamp(1.-dot(WN,V),.0,1.),3.4);col+=mix(vec3(.12,.06,.08),vec3(.88,.54,.28),smoothstep(-.3,.35,ndl))*fres*.68;col=min(col,vec3(0.95));${OUT}`;
+const CINDER_FRAG = /* glsl */ `${VARY}${UL}uniform float uTime;uniform float uSpin;${TONE_MAP_CHUNK}${NOISE3}${ROT_Y}void main(){vec3 N=normalize(vN);vec3 L=normalize(uLight);vec3 WN=normalize(vWN);vec3 V=normalize(cameraPosition-vWP);vec3 S=rotY(N,uTime*uSpin);float ndl=dot(N,L);float dif=max(ndl,.0);vec3 q=S*3.8+vec3(.4,1.9,2.7);float warp=fbm(q*1.3);float ridge=rdg(q+warp*1.1);float basalt=fbm(q*3.1+ridge*1.5);vec3 obs=mix(vec3(.016,.014,.024),vec3(.085,.070,.075),ridge*.65+basalt*.35);vec3 col=obs*(.03+.95*dif);float vein=rdg(S*6.+warp*2.2);float fissure=smoothstep(.64,.88,vein)*smoothstep(.38,.76,basalt*.6+vein*.4);vec3 lava=mix(vec3(.95,.58,.24),vec3(.92,.34,.48),smoothstep(.3,.78,fbm(S*4.2+3.)));float night=1.-smoothstep(-.1,.45,ndl);float breath=.78+.22*sin(uTime*1.5+warp*4.5);vec3 emit=min(lava*fissure*(.38+.58*night+.20*dif)*breath,vec3(0.96));col+=emit;float fres=pow(clamp(1.-dot(WN,V),.0,1.),3.4);col+=mix(vec3(.12,.06,.08),vec3(.88,.54,.28),smoothstep(-.3,.35,ndl))*fres*.68;col=min(col,vec3(0.96));${OUT}`;
 
-const NYX_FRAG = /* glsl */ `${VARY}${UL}${TONE_MAP_CHUNK}${NOISE3}void main(){vec3 N=normalize(vN);vec3 L=normalize(uLight);vec3 WN=normalize(vWN);vec3 V=normalize(cameraPosition-vWP);float ndl=dot(N,L);float dif=max(ndl,.0);float frost=fbm(N*4.2+vec3(2.1,.7,5.3));float ridge=rdg(N*5.8);vec3 alb=mix(vec3(.007,.008,.017),vec3(.075,.082,.14),smoothstep(.42,.86,ridge)*.75+frost*.25);vec3 col=alb*(.02+.86*dif);col+=vec3(.005,.006,.018)*(.4+.6*N.y);float fres=pow(clamp(1.-dot(WN,V),.0,1.),3.4);vec3 rim=mix(vec3(.24,.30,.72),vec3(.86,.60,.36),smoothstep(-.18,.35,ndl));col+=rim*fres*(.16+.82*smoothstep(-.22,.32,ndl));${OUT}`;
+const NYX_FRAG = /* glsl */ `${VARY}${UL}uniform float uTime;uniform float uSpin;${TONE_MAP_CHUNK}${NOISE3}${ROT_Y}void main(){vec3 N=normalize(vN);vec3 L=normalize(uLight);vec3 WN=normalize(vWN);vec3 V=normalize(cameraPosition-vWP);vec3 S=rotY(N,uTime*uSpin);float ndl=dot(N,L);float dif=max(ndl,.0);float frost=fbm(S*4.2+vec3(2.1,.7,5.3));float ridge=rdg(S*5.8);vec3 alb=mix(vec3(.007,.008,.017),vec3(.075,.082,.14),smoothstep(.42,.86,ridge)*.75+frost*.25);vec3 col=alb*(.02+.86*dif);col+=vec3(.005,.006,.018)*(.4+.6*N.y);float fres=pow(clamp(1.-dot(WN,V),.0,1.),3.4);vec3 rim=mix(vec3(.24,.30,.72),vec3(.86,.60,.36),smoothstep(-.18,.35,ndl));col+=rim*fres*(.16+.82*smoothstep(-.22,.32,ndl));float night=1.-smoothstep(-.22,.32,ndl);float pole=smoothstep(.45,.82,abs(N.y));float shimmer=.5+.5*sin(uTime*1.3+S.y*11.+frost*6.2831853);col+=vec3(.34,.46,.88)*fres*night*pole*shimmer*.14;${OUT}`;
 
-const MOON_FRAG = /* glsl */ `${VARY}${UL}uniform vec3 uColA;uniform vec3 uColB;${TONE_MAP_CHUNK}${NOISE3}void main(){vec3 N=normalize(vN);vec3 WN=normalize(vWN);vec3 L=normalize(uLight);float ndl=dot(WN,L);float dif=max(ndl,.0);float crater=rdg(N*5.+vec3(1.7));float fine=fbm(N*13.-vec3(2.));float mare=smoothstep(.3,.68,fbm(N*3.+7.));vec3 alb=mix(uColA,uColB,smoothstep(.22,.75,crater*.7+fine*.5));alb*=.70+.36*(1.-mare);vec3 col=alb*(.02+.78*dif);col+=vec3(.006,.008,.020)*(.5+.5*WN.y);vec3 V=normalize(cameraPosition-vWP);col+=uColB*(pow(clamp(1.-dot(WN,V),.0,1.),3.2)*.14*smoothstep(-.2,.4,ndl));${OUT}`;
+const MOON_FRAG = /* glsl */ `${VARY}${UL}uniform vec3 uColA;uniform vec3 uColB;uniform vec3 uParentPos;uniform float uParentR;${TONE_MAP_CHUNK}${NOISE3}void main(){vec3 N=normalize(vN);vec3 WN=normalize(vWN);vec3 L=normalize(uLight);float ndl=dot(WN,L);float dif=max(ndl,.0);vec3 rel=vWP-uParentPos;float tca=-dot(rel,L);float d=sqrt(max(dot(rel,rel)-tca*tca,.0));float ecl=tca>.0?1.-smoothstep(uParentR*.92,uParentR*1.06,d):.0;float crater=rdg(N*5.+vec3(1.7));float fine=fbm(N*13.-vec3(2.));float mare=smoothstep(.3,.68,fbm(N*3.+7.));vec3 alb=mix(uColA,uColB,smoothstep(.22,.75,crater*.7+fine*.5));alb*=.70+.36*(1.-mare);vec3 col=alb*(.02+.78*dif*(1.-ecl));col+=vec3(.006,.008,.020)*(.5+.5*WN.y)*(1.-.6*ecl);vec3 V=normalize(cameraPosition-vWP);col+=uColB*(pow(clamp(1.-dot(WN,V),.0,1.),3.2)*.14*smoothstep(-.2,.4,ndl)*(1.-ecl));${OUT}`;
 
 const RING_FRAG = /* glsl */ `varying vec3 vP;${UL}uniform vec2 uRing;uniform float uPlanetR;uniform vec3 uColA;uniform vec3 uColB;${TONE_MAP_CHUNK}${RING_FN}void main(){float r=length(vP.xz);float x=(r-uRing.x)/(uRing.y-uRing.x);float dens=ringDens(x);if(dens<.004)discard;vec3 L=normalize(uLight);float tca= -dot(vP,L);float d=sqrt(max(dot(vP,vP)-tca*tca,.0));float sh=tca>.0?1.-smoothstep(uPlanetR*.94,uPlanetR*1.04,d):.0;float grain=.72+.28*sin(x*190.+sin(x*67.)*2.);float phase=.76+.24*max(dot(normalize(vP),L),.0);vec3 col=mix(uColA,uColB,smoothstep(.25,.95,x))*grain*phase*(1.-.94*sh);float alpha=clamp(dens*uVisibility*uFade*.94,.0,1.);gl_FragColor=vec4(applyLowTierOutput(col),alpha);}`;
+
+const SHARD_VERT = /* glsl */ `attribute vec4 aOrbit;attribute vec4 aMeta;uniform float uTime;varying vec3 vP;varying vec3 vN;varying float vTint;void main(){float ang=aOrbit.y+uTime*aOrbit.z;float r=aOrbit.x;vec3 c=vec3(cos(ang)*r,aOrbit.w,sin(ang)*r);float t=uTime*aMeta.y+aMeta.z*6.2831853;float ct=cos(t),st=sin(t);float c2=cos(t*.7+aMeta.z*11.),s2=sin(t*.7+aMeta.z*11.);vec3 p=position*aMeta.x;p=vec3(p.x*ct+p.z*st,p.y,-p.x*st+p.z*ct);p=vec3(p.x,p.y*c2-p.z*s2,p.y*s2+p.z*c2);vec3 n=normal;n=vec3(n.x*ct+n.z*st,n.y,-n.x*st+n.z*ct);n=vec3(n.x,n.y*c2-n.z*s2,n.y*s2+n.z*c2);vP=c+p;vN=normalize(n);vTint=aMeta.w;gl_Position=projectionMatrix*modelViewMatrix*vec4(vP,1.);}`;
+
+const SHARD_FRAG = /* glsl */ `varying vec3 vP;varying vec3 vN;varying float vTint;uniform vec3 uLight;uniform float uPlanetR;uniform float uFade;${TONE_MAP_CHUNK}void main(){vec3 N=normalize(vN);vec3 L=normalize(uLight);float ndl=dot(N,L);float dif=max(ndl,.0);float tca=-dot(vP,L);float d=sqrt(max(dot(vP,vP)-tca*tca,.0));float sh=tca>.0?1.-smoothstep(uPlanetR*.94,uPlanetR*1.04,d):.0;vec3 icy=vec3(.46,.58,.88);vec3 amber=vec3(.86,.62,.36);vec3 alb=mix(icy,amber,vTint);vec3 col=alb*(.04+.92*dif);col*=1.-.90*sh;gl_FragColor=vec4(applyLowTierOutput(col*uFade),1.);}`;
+
+const ARC_VERT = /* glsl */ `void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
+const ARC_FRAG = /* glsl */ `uniform vec3 uColor;uniform float uOpacity;uniform float uVisibility;uniform float uFade;void main(){gl_FragColor=vec4(uColor,uOpacity*uVisibility*uFade);}`;
 
 const SEGS: Record<Quality, { w: number; h: number; ring: number }> = {
   high: { w: 48, h: 32, ring: 128 },
@@ -57,12 +66,14 @@ const SEGS: Record<Quality, { w: number; h: number; ring: number }> = {
   low: { w: 24, h: 16, ring: 64 },
 };
 
+const ARC_COLOR = new THREE.Color(0x9eb8ff);
+
 const col3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const tone = () => ({ uApplyToneMap: { value: 0 }, uExposure: { value: 0.95 } });
+const SIN_06 = Math.sin(0.6);
 
 function ringGeo(rin: number, rout: number, seg: number) {
   const g = new THREE.BufferGeometry();
@@ -89,13 +100,42 @@ function ringGeo(rin: number, rout: number, seg: number) {
   return g;
 }
 
+function icoGeo() {
+  const t = (1 + Math.sqrt(5)) / 2;
+  const k = 1 / Math.hypot(1, t);
+  const a = k;
+  const b = t * k;
+  const verts = [
+    -a, b, 0, a, b, 0, -a, -b, 0, a, -b, 0,
+    0, -a, b, 0, a, b, 0, -a, -b, 0, a, -b,
+    b, 0, -a, b, 0, a, -b, 0, -a, -b, 0, a,
+  ];
+  const idx = [
+    0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11,
+    1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
+    3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9,
+    4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1,
+  ];
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(verts), 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
 export function createPlanetSystem(preset: PlanetPreset, quality: Quality): PlanetSystem {
   const group = new THREE.Group();
   group.name = 'planetSystem';
   const disposables: { dispose(): void }[] = [];
   const mats: THREE.ShaderMaterial[] = [];
   const updaters: ((c: PlanetUpdateContext) => void)[] = [];
-  let drift = 0;
+  const bodies: {
+    g: THREE.Group;
+    base: [number, number, number];
+    amp: [number, number, number];
+    omega: number;
+  }[] = [];
+  const instanced: THREE.InstancedMesh[] = [];
   if (preset === 'none') {
     return {
       group,
@@ -196,48 +236,120 @@ export function createPlanetSystem(preset: PlanetPreset, quality: Quality): Plan
     return { mesh, mat };
   };
 
-  const makeBody = (pos: [number, number, number], tilt: [number, number, number]) => {
+  const makeBody = (
+    base: [number, number, number],
+    amp: [number, number, number],
+    omega: number,
+    tilt: [number, number, number],
+  ) => {
     const g = new THREE.Group();
-    g.position.set(pos[0], pos[1], pos[2]);
+    g.position.set(base[0], base[1], base[2]);
     const e = new THREE.Euler(tilt[0], tilt[1], tilt[2]);
     g.rotation.copy(e);
     group.add(g);
-    return { g, q: new THREE.Quaternion().setFromEuler(e) };
+    bodies.push({ g, base, amp, omega });
+    return { g, invQ: new THREE.Quaternion().setFromEuler(e).invert() };
   };
 
   const addOrbitingMoon = (
     parent: THREE.Object3D,
+    parentPos: THREE.Vector3,
+    parentR: number,
     R: number,
     orbitR: number,
+    inclination: number,
     angle: number,
     speed: number,
     light: THREE.Vector3,
     colA: [number, number, number],
     colB: [number, number, number],
+    arc: boolean,
   ) => {
+    const tilt = new THREE.Group();
+    tilt.rotation.x = inclination;
+    parent.add(tilt);
     const pivot = new THREE.Group();
-    parent.add(pivot);
+    tilt.add(pivot);
     const m = addSphere(pivot, R, MOON_FRAG, {
       uLight: { value: light },
       uColA: { value: col3(...colA) },
       uColB: { value: col3(...colB) },
+      uParentPos: { value: parentPos },
+      uParentR: { value: parentR },
     });
     m.mesh.position.set(orbitR, 0, 0);
     updaters.push((c) => {
       pivot.rotation.y = -(angle + (c.reducedMotion ? 0 : c.time * speed));
     });
-    return m;
+    let arcMat: THREE.ShaderMaterial | undefined;
+    if (arc) {
+      const hw = Math.max(0.032, orbitR * 0.0045);
+      const geo = ringGeo(orbitR - hw, orbitR + hw, 72);
+      disposables.push(geo);
+      arcMat = addMat(ARC_VERT, ARC_FRAG, {
+        transparent: true,
+        depthTest: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        uniforms: {
+          uColor: { value: ARC_COLOR },
+          uOpacity: { value: 0.13 },
+          uVisibility: { value: 1 },
+          uFade: { value: 1 },
+        },
+      });
+      const arcMesh = new THREE.Mesh(geo, arcMat);
+      arcMesh.renderOrder = 5.18;
+      tilt.add(arcMesh);
+    }
+    return { mesh: m.mesh, mat: m.mat, arcMat };
   };
 
-  const dirLight = (
-    lightW: THREE.Vector3,
-    lightLocal: THREE.Vector3,
-    invQ: THREE.Quaternion,
-  ) => {
-    lightLocal.copy(lightW).applyQuaternion(invQ);
-    updaters.push(() => {
-      lightLocal.copy(lightW).applyAxisAngle(Y_AXIS, -drift).applyQuaternion(invQ);
+  const addShardBelt = (parent: THREE.Object3D, R: number, light: THREE.Vector3, count: number) => {
+    if (count <= 0) return;
+    const geo = icoGeo();
+    const orbit = new Float32Array(count * 4);
+    const meta = new Float32Array(count * 4);
+    const fr = (i: number, s: number) => {
+      const x = Math.sin(i * 127.1 + s * 311.7) * 43758.5453;
+      return x - Math.floor(x);
+    };
+    for (let i = 0; i < count; i++) {
+      const u = fr(i, 1.1) * 0.73;
+      const rD = u < 0.32 ? 1.42 + u : 1.81 + (u - 0.32);
+      orbit[i * 4] = rD * R;
+      orbit[i * 4 + 1] = fr(i, 2.2) * Math.PI * 2;
+      orbit[i * 4 + 2] = 0.52 - 0.24 * ((rD - 1.42) / 0.8);
+      orbit[i * 4 + 3] = (fr(i, 3.3) * 2 - 1) * 0.12 * R;
+      meta[i * 4] = 0.045 + fr(i, 4.4) * 0.07;
+      meta[i * 4 + 1] = 0.5 + fr(i, 5.5) * 1.1;
+      meta[i * 4 + 2] = fr(i, 6.6);
+      meta[i * 4 + 3] = fr(i, 7.7) < 0.35 ? 1 : 0;
+    }
+    geo.setAttribute('aOrbit', new THREE.InstancedBufferAttribute(orbit, 4));
+    geo.setAttribute('aMeta', new THREE.InstancedBufferAttribute(meta, 4));
+    disposables.push(geo);
+    const mat = addMat(SHARD_VERT, SHARD_FRAG, {
+      transparent: false,
+      depthTest: true,
+      depthWrite: true,
+      uniforms: {
+        uLight: { value: light },
+        uPlanetR: { value: R },
+        uFade: { value: 1 },
+        uTime: { value: 0 },
+        ...tone(),
+      },
     });
+    const mesh = new THREE.InstancedMesh(geo, mat, count);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 0.55;
+    const ident = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) mesh.setMatrixAt(i, ident);
+    mesh.instanceMatrix.needsUpdate = true;
+    parent.add(mesh);
+    instanced.push(mesh);
   };
 
   /* ------------------------------------------------------------ bodies */
@@ -247,15 +359,17 @@ export function createPlanetSystem(preset: PlanetPreset, quality: Quality): Plan
     {
       const R = 3.55;
       const tilt: [number, number, number] = [-0.05, 0, 0.314];
-      const { g, q } = makeBody([21.77, 40.65, 33.88], tilt);
+      const { g, invQ } = makeBody([21.77, 40.65, 33.88], [2.2, 2.2, 2.4], 0.16, tilt);
       const lightW = v3(-0.6324, -0.3093, 0.7102).normalize();
-      const light = v3();
-      dirLight(lightW, light, q.clone().invert());
+      const light = lightW.clone().applyQuaternion(invQ);
       const rin = 1.34 * R;
       const rout = 2.18 * R;
+      const parentPos = v3();
       addSphere(g, R, GIANT_FRAG, {
         uLight: { value: light },
         uTime: { value: 0 },
+        uSpin: { value: 0.22 },
+        uJet: { value: 0.14 },
         uRing: { value: new THREE.Vector2(rin, rout) },
         uColA: { value: col3(0.52, 0.27, 0.11) },
         uColB: { value: col3(0.68, 0.54, 0.37) },
@@ -266,55 +380,73 @@ export function createPlanetSystem(preset: PlanetPreset, quality: Quality): Plan
       });
       addAtmo(g, R, lightW, 0.24, [0.82, 0.54, 0.24], [0.08, 0.10, 0.28]);
       addRing(g, R, rin, rout, light, [0.54, 0.43, 0.30], [0.34, 0.36, 0.48]);
-      addOrbitingMoon(g, 0.54, 2.85 * R, 0.42, 0.07, lightW, [0.07, 0.08, 0.12], [0.48, 0.48, 0.54]);
+      const arc = quality !== 'low';
+      addOrbitingMoon(g, parentPos, R, 0.44, 2.38 * R, 0.06, 0.42, 0.44, lightW, [0.10, 0.12, 0.17], [0.56, 0.57, 0.64], arc);
+      if (quality !== 'low') {
+        addOrbitingMoon(g, parentPos, R, 0.56, 2.95 * R, 0.24, 2.45, 0.25, lightW, [0.16, 0.12, 0.08], [0.68, 0.60, 0.46], true);
+      }
+      if (quality === 'high') {
+        addOrbitingMoon(g, parentPos, R, 0.34, 3.48 * R, -0.18, 4.85, 0.185, lightW, [0.10, 0.14, 0.24], [0.54, 0.64, 0.82], false);
+      }
+      addShardBelt(g, R, light, quality === 'high' ? 200 : quality === 'medium' ? 80 : 0);
+      updaters.push(() => g.getWorldPosition(parentPos));
     }
 
     // Vesper — fractured ice crust + polar aurora curtains (core-lit).
     {
       const R = 2.2;
-      const { g, q } = makeBody([9.9, 41.3, 14.53], [0.22, 0, -0.24]);
-      const base = v3(9.9, 41.3, 14.53);
-      const coreDir = base.clone().multiplyScalar(-1).normalize();
-      const local = coreDir.clone().applyQuaternion(q.clone().invert());
+      const { g, invQ } = makeBody([9.9, 41.3, 14.53], [2.0, 1.8, 2.0], 0.17, [0.22, 0, -0.24]);
+      const coreDir = g.position.clone().multiplyScalar(-1).normalize();
+      const local = coreDir.clone().applyQuaternion(invQ);
       const lightW = coreDir.clone();
-      updaters.push(() => {
-        lightW.copy(coreDir).applyAxisAngle(Y_AXIS, drift);
-      });
+      const parentPos = v3();
       addSphere(g, R, VESPER_FRAG, {
         uLight: { value: local },
         uLightW: { value: lightW },
         uTime: { value: 0 },
+        uSpin: { value: 0.16 },
       });
       addAtmo(g, R, lightW, 0.22, [0.32, 0.72, 0.62], [0.12, 0.18, 0.44]);
-      if (quality === 'high') {
-        addOrbitingMoon(g, 0.3, 2.25 * R, 2.3, 0.09, lightW, [0.08, 0.12, 0.20], [0.52, 0.62, 0.72]);
+      if (quality !== 'low') {
+        addOrbitingMoon(g, parentPos, R, 0.30, 2.25 * R, 0.14, 2.30, 0.36, lightW, [0.08, 0.12, 0.20], [0.52, 0.62, 0.72], false);
       }
+      updaters.push(() => {
+        coreDir.copy(g.position).multiplyScalar(-1).normalize();
+        lightW.copy(coreDir);
+        local.copy(coreDir).applyQuaternion(invQ);
+        g.getWorldPosition(parentPos);
+      });
     }
 
     // Cinder — obsidian basalt + natural crystalline/geothermal lava veins.
     {
       const R = 1.6;
-      const { g, q } = makeBody([26.42, 8.86, 2.61], [0.15, 0, 0.28]);
+      const { g, invQ } = makeBody([26.42, 8.86, 2.61], [1.1, 1.1, 1.2], 0.19, [0.15, 0, 0.28]);
       const lightW = v3(-0.7031, -0.4311, 0.5655).normalize();
-      const light = v3();
-      dirLight(lightW, light, q.clone().invert());
-      addSphere(g, R, CINDER_FRAG, { uLight: { value: light } });
+      const light = lightW.clone().applyQuaternion(invQ);
+      const parentPos = v3();
+      addSphere(g, R, CINDER_FRAG, { uLight: { value: light }, uTime: { value: 0 }, uSpin: { value: 0.20 } });
       addAtmo(g, R, lightW, 0.24, [0.85, 0.52, 0.30], [0.16, 0.08, 0.10]);
+      if (quality === 'high') {
+        addOrbitingMoon(g, parentPos, R, 0.24, 2.15 * R, 0.28, 1.10, 0.46, lightW, [0.10, 0.08, 0.06], [0.56, 0.44, 0.30], false);
+      }
+      updaters.push(() => g.getWorldPosition(parentPos));
     }
 
     // Nyx — proximity-revealed obsidian/frost world with warm-periwinkle rim.
     {
       const R = 1.35;
-      const { g, q } = makeBody([4.42, 2.68, -3.14], [-0.18, 0, 0.14]);
-      const base = v3(4.42, 2.68, -3.14);
-      const coreDir = base.clone().multiplyScalar(-1).normalize();
-      const local = coreDir.clone().applyQuaternion(q.clone().invert());
+      const { g, invQ } = makeBody([4.42, 2.68, -3.14], [0.7, 0.6, 0.7], 0.20, [-0.18, 0, 0.14]);
+      const coreDir = g.position.clone().multiplyScalar(-1).normalize();
+      const local = coreDir.clone().applyQuaternion(invQ);
       const lightW = coreDir.clone();
-      updaters.push(() => {
-        lightW.copy(coreDir).applyAxisAngle(Y_AXIS, drift);
-      });
-      const sph = addSphere(g, R, NYX_FRAG, { uLight: { value: local } });
+      const sph = addSphere(g, R, NYX_FRAG, { uLight: { value: local }, uTime: { value: 0 }, uSpin: { value: 0.18 } });
       const atmo = addAtmo(g, R, lightW, 0.26, [0.70, 0.54, 0.92], [0.10, 0.12, 0.30]);
+      updaters.push(() => {
+        coreDir.copy(g.position).multiplyScalar(-1).normalize();
+        lightW.copy(coreDir);
+        local.copy(coreDir).applyQuaternion(invQ);
+      });
       updaters.push((c) => {
         const t = clamp01((26.5 - c.camOriginDist) / (26.5 - 22.8));
         const vis = smooth(t);
@@ -333,15 +465,17 @@ export function createPlanetSystem(preset: PlanetPreset, quality: Quality): Plan
   } else if (preset === 'universe') {
     // Halo_Uni — universe-only sentinel ringed ice giant in upper-right open sky.
     const R = 4.3;
-    const { g, q } = makeBody([48.27, 9.85, -37.85], [-0.08, 0.25, 0.30]);
+    const { g, invQ } = makeBody([48.27, 9.85, -37.85], [3.8, 2.6, 3.2], 0.14, [-0.08, 0.25, 0.30]);
     const lightW = v3(-0.6956, -0.3654, 0.6186).normalize();
-    const light = v3();
-    dirLight(lightW, light, q.clone().invert());
+    const light = lightW.clone().applyQuaternion(invQ);
     const rin = 1.42 * R;
     const rout = 2.28 * R;
+    const parentPos = v3();
     const sph = addSphere(g, R, GIANT_FRAG, {
       uLight: { value: light },
       uTime: { value: 0 },
+      uSpin: { value: 0.14 },
+      uJet: { value: 0.0 },
       uRing: { value: new THREE.Vector2(rin, rout) },
       uColA: { value: col3(0.14, 0.10, 0.38) },
       uColB: { value: col3(0.36, 0.44, 0.80) },
@@ -352,6 +486,9 @@ export function createPlanetSystem(preset: PlanetPreset, quality: Quality): Plan
     });
     const atmo = addAtmo(g, R, lightW, 0.24, [0.48, 0.56, 0.92], [0.10, 0.10, 0.32]);
     const ring = addRing(g, R, rin, rout, light, [0.46, 0.44, 0.78], [0.26, 0.24, 0.60]);
+    const haloMoon = quality !== 'low'
+      ? addOrbitingMoon(g, parentPos, R, 0.52, 2.65 * R, 0.18, 0.90, 0.32, lightW, [0.10, 0.12, 0.20], [0.52, 0.50, 0.74], true)
+      : undefined;
     updaters.push((c) => {
       const vis = 1 + (0.15 - 1) * smooth(clamp01(c.focusAmt));
       g.visible = vis > 0.005;
@@ -365,29 +502,52 @@ export function createPlanetSystem(preset: PlanetPreset, quality: Quality): Plan
         sph.mat.depthWrite = !fade;
       }
       sph.mesh.renderOrder = fade ? 5.1 : 0.5;
+      if (haloMoon) {
+        haloMoon.mat.uniforms.uVisibility.value = vis;
+        if (haloMoon.mat.transparent !== fade) {
+          haloMoon.mat.transparent = fade;
+          haloMoon.mat.depthWrite = !fade;
+        }
+        haloMoon.mesh.renderOrder = fade ? 5.12 : 0.52;
+        if (haloMoon.arcMat) haloMoon.arcMat.uniforms.uVisibility.value = vis;
+      }
     });
+    updaters.push(() => g.getWorldPosition(parentPos));
   }
 
   return {
     group,
     update(ctx) {
-      if (!ctx.reducedMotion) drift += ctx.dt * 0.0008;
-      group.rotation.y = drift;
+      const t = ctx.reducedMotion ? 0 : ctx.time;
+      for (const b of bodies) {
+        const th = t * b.omega;
+        b.g.position.set(
+          b.base[0] + b.amp[0] * (Math.cos(th) - 1),
+          b.base[1] + b.amp[1] * Math.sin(th),
+          b.base[2] + b.amp[2] * (Math.sin(th + 0.6) - SIN_06),
+        );
+      }
       for (const u of updaters) u(ctx);
       for (const m of mats) {
-        m.uniforms.uApplyToneMap.value = ctx.applyToneMap;
-        m.uniforms.uExposure.value = ctx.exposure;
-        m.uniforms.uFade.value = ctx.fade;
-        if (m.uniforms.uTime) m.uniforms.uTime.value = ctx.time;
+        if (m.uniforms.uApplyToneMap) m.uniforms.uApplyToneMap.value = ctx.applyToneMap;
+        if (m.uniforms.uExposure) m.uniforms.uExposure.value = ctx.exposure;
+        if (m.uniforms.uFade) m.uniforms.uFade.value = ctx.fade;
+        if (m.uniforms.uTime) m.uniforms.uTime.value = t;
       }
     },
     dispose() {
       group.removeFromParent();
+      for (const mesh of instanced) {
+        mesh.removeFromParent();
+        mesh.dispose();
+      }
+      instanced.length = 0;
       group.clear();
       for (const d of disposables) d.dispose();
       disposables.length = 0;
       mats.length = 0;
       updaters.length = 0;
+      bodies.length = 0;
     },
   };
 }

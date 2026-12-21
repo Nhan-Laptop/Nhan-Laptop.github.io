@@ -4,12 +4,12 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { generateDust, generateHeroStars, generateMotes, generateNebulae, generateSky, generateStars, MOTE_BOX_SIZE, PITCH, R0, rng, type PointCloud } from './model';
-import { createPlanetSystem, type PlanetPreset, type PlanetSystem } from './planets';
+import { createPlanetSystem, type PlanetPreset, type PlanetSystem, type PlanetUpdateContext } from './planets';
 import {
   ABSORPTION_DUST_FRAG, CORE_FRAG, CORE_VERT, DUST_FRAG, DUST_VERT, FAR_GALAXY_FRAG, FAR_GALAXY_VERT,
   GLOW_FRAG, GLOW_VERT, HERO_STAR_FRAG, HERO_STAR_VERT, MOTE_FRAG, MOTE_VERT, NEBULA_FRAG,
   OBLIQUE_NEBULA_FRAG, OBLIQUE_NEBULA_VERT, SHOOTING_STAR_FRAG, SHOOTING_STAR_VERT,
-  STAR_FRAG, STAR_VERT,
+  STAR_FRAG, STAR_VERT, COMET_FRAG, COMET_VERT,
 } from './shaders';
 
 /** A camera pose orbiting `target`. Angles in radians; `shift` slides the galaxy sideways (fraction of width). */
@@ -96,11 +96,24 @@ export class GalaxyEngine {
   private disposables: { dispose(): void }[] = [];
   private planetSystem: PlanetSystem;
   private moteMat?: THREE.ShaderMaterial;
-  private shootingStar: THREE.Mesh | null = null;
+  private shootSlots: { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; active: boolean; elapsed: number; duration: number }[] = [];
   private readonly shootRng = rng(137);
-  private shootWait = 9;
-  private shootActive = false;
-  private shootElapsed = 0;
+  private shootWait = 1.6;
+  private twinDelay = -1;
+  private twinX = 0;
+  private twinY = 0;
+  private twinLen = 1;
+  private twinHeight = 1;
+  private twinRot = 0;
+  private twinDir = 1;
+  private twinDuration = 0.75;
+  private cometMesh: THREE.Mesh | null = null;
+  private cometMat: THREE.ShaderMaterial | null = null;
+  private readonly cometRng = rng(911);
+  private cometWait = 3.6;
+  private cometActive = false;
+  private cometElapsed = 0;
+  private idleWeight = 1;
   private poses: Pose[];
   private opts: GalaxyOptions;
   private clock = new THREE.Timer();
@@ -120,6 +133,9 @@ export class GalaxyEngine {
   private readonly projTmp = new THREE.Vector3();
   private readonly camDirTmp = new THREE.Vector3();
   private readonly sizeTmp = new THREE.Vector2();
+  private readonly planetCtx: PlanetUpdateContext = {
+    time: 0, dt: 0, fade: 0, camOriginDist: 0, focusAmt: 0, exposure: 0.95, applyToneMap: 0, reducedMotion: false,
+  };
 
   /** Continuous index into `poses` (e.g. 1.5 = halfway between pose 1 and 2). */
   progress = 0;
@@ -159,7 +175,8 @@ export class GalaxyEngine {
     this.build(this.tier);
     this.planetSystem = createPlanetSystem(opts.planets ?? 'home', this.quality);
     this.scene.add(this.planetSystem.group);
-    this.buildShootingStar();
+    this.buildShootingStars();
+    this.buildComet();
     if (this.tier.bloom) {
       this.composer = new EffectComposer(this.renderer);
       this.composer.setPixelRatio(this.dpr);
@@ -409,29 +426,69 @@ export class GalaxyEngine {
     }
   }
 
-  private buildShootingStar() {
-    const enabled = this.opts.shootingStar !== false && !this.opts.reducedMotion && !this.opts.preserveDrawingBuffer && this.quality !== 'low';
-    if (!enabled) return;
+  private eventsEnabled() {
+    return this.opts.shootingStar !== false && !this.opts.reducedMotion && !this.opts.preserveDrawingBuffer && this.quality !== 'low';
+  }
+
+  private buildShootingStars() {
+    if (!this.eventsEnabled()) return;
+    const geo = new THREE.PlaneGeometry(1, 1);
+    this.disposables.push(geo);
+    // The camera is a scene child so the streaks (camera children) inherit the upper-frustum view pose.
+    if (!this.camera.parent) this.scene.add(this.camera);
+    for (let i = 0; i < 2; i++) {
+      const mat = new THREE.ShaderMaterial({
+        vertexShader: SHOOTING_STAR_VERT,
+        fragmentShader: SHOOTING_STAR_FRAG,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        uniforms: { uProgress: { value: 0 }, uOpacity: { value: 0 }, ...this.toneUniforms() },
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 7.10;
+      mesh.visible = false;
+      this.camera.add(mesh);
+      this.shootSlots.push({ mesh, mat, active: false, elapsed: 0, duration: 0.75 });
+      this.disposables.push(mat);
+      this.shaderMaterials.push(mat);
+    }
+  }
+
+  private buildComet() {
+    if (!this.eventsEnabled()) return;
     const geo = new THREE.PlaneGeometry(1, 1);
     const mat = new THREE.ShaderMaterial({
-      vertexShader: SHOOTING_STAR_VERT,
-      fragmentShader: SHOOTING_STAR_FRAG,
+      vertexShader: COMET_VERT,
+      fragmentShader: COMET_FRAG,
       transparent: true,
-      depthTest: false,
+      depthTest: true,
       depthWrite: false,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
-      uniforms: { uProgress: { value: 0 }, uOpacity: { value: 0 }, ...this.toneUniforms() },
+      uniforms: {
+        uProgress: { value: 0 },
+        uOpacity: { value: 0 },
+        uTime: { value: 0 },
+        ...this.toneUniforms(),
+      },
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false;
-    mesh.renderOrder = 7.1;
+    mesh.renderOrder = 0.35;
     mesh.visible = false;
-    // The camera is a scene child so the streak (camera child) inherits the upper-frustum view pose.
-    this.scene.add(this.camera);
+    if (!this.camera.parent) this.scene.add(this.camera);
+    const d = 180;
+    const hh = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) * d;
+    mesh.position.set(hh * 0.28, hh * 0.60, -d);
+    mesh.scale.set(hh * 1.15, hh * 0.16, 1);
+    mesh.rotation.z = -0.18;
     this.camera.add(mesh);
-    this.shootingStar = mesh;
-    this.shootWait = 9 + this.shootRng.next() * 7;
+    this.cometMesh = mesh;
+    this.cometMat = mat;
     this.disposables.push(geo, mat);
     this.shaderMaterials.push(mat);
   }
@@ -582,8 +639,15 @@ export class GalaxyEngine {
       dist = Math.exp(lerp(Math.log(dist), Math.log(this.focusDist), e));
     }
     dist *= zoom;
-    const az = lerpAngle(a.azimuth, b.azimuth, t) + this.drag.az + this.pointer.sx * 0.05;
-    const el = Math.max(-1.45, Math.min(1.5, lerp(a.elevation, b.elevation, t) + this.drag.el - this.pointer.sy * 0.03));
+    // Zero-G Lissajous idle breathing; yields smoothly to drag/zoom/focus and freezes under reduced motion.
+    const reduced = !!this.opts.reducedMotion;
+    const tw = this.time;
+    const breathScale = reduced ? 0 : this.idleWeight * (this.opts.zoom ? 0.35 : 1);
+    const breathAz = (Math.sin(tw * 0.27) * 0.022 + Math.sin(tw * 0.13 + 1.1) * 0.012) * breathScale;
+    const breathEl = (Math.cos(tw * 0.21 + 0.4) * 0.014 + Math.sin(tw * 0.11) * 0.008) * breathScale;
+    dist *= 1 + Math.sin(tw * 0.17 + 0.8) * 0.018 * breathScale;
+    const az = lerpAngle(a.azimuth, b.azimuth, t) + this.drag.az + this.pointer.sx * 0.105 + breathAz;
+    const el = Math.max(-1.45, Math.min(1.5, lerp(a.elevation, b.elevation, t) + this.drag.el - this.pointer.sy * 0.062 + breathEl));
     const fov = lerp(a.fov ?? 50, b.fov ?? 50, t);
     const shift = lerp(a.shift ?? 0, b.shift ?? 0, t);
     const explicitSy = lerp(a.shiftY ?? 0, b.shiftY ?? 0, t);
@@ -665,7 +729,12 @@ export class GalaxyEngine {
     }
     this.drag.zoom += (this.drag.zoomTarget - this.drag.zoom) * (reduced ? 1 : 1 - Math.exp(-dt * 5));
     this.focusAmt += (this.focusWanted - this.focusAmt) * (reduced ? 1 : 1 - Math.exp(-dt * 2.2));
-    const pk = 1 - Math.exp(-dt * 1.5);
+    if (!reduced) {
+      const idle = !this.drag.active && Math.abs(this.drag.zoomTarget - this.drag.zoom) <= 0.01 && this.focusAmt <= 0.05;
+      if (idle) this.idleWeight = Math.min(1, this.idleWeight + dt * 0.45);
+      else this.idleWeight *= Math.exp(-dt * 4);
+    }
+    const pk = 1 - Math.exp(-dt * 2.4);
     this.pointer.sx += ((reduced ? 0 : this.pointer.x) - this.pointer.sx) * pk;
     this.pointer.sy += ((reduced ? 0 : this.pointer.y) - this.pointer.sy) * pk;
     this.applyPose(this.shown);
@@ -698,17 +767,17 @@ export class GalaxyEngine {
       m.uniforms.uExposure.value = exposure;
     }
     if (this.moteMat) this.moteMat.uniforms.uCamPos.value.copy(this.camera.position);
-    this.updateShootingStar(dt);
-    this.planetSystem.update({
-      time: this.time,
-      dt,
-      fade: fadeIn,
-      camOriginDist: dist,
-      focusAmt: this.focusAmt,
-      exposure,
-      applyToneMap,
-      reducedMotion: reduced,
-    });
+    this.updateShootingStars(dt);
+    this.updateComet(dt);
+    this.planetCtx.time = this.time;
+    this.planetCtx.dt = dt;
+    this.planetCtx.fade = fadeIn;
+    this.planetCtx.camOriginDist = dist;
+    this.planetCtx.focusAmt = this.focusAmt;
+    this.planetCtx.exposure = exposure;
+    this.planetCtx.applyToneMap = applyToneMap;
+    this.planetCtx.reducedMotion = reduced;
+    this.planetSystem.update(this.planetCtx);
     if (this.composer) this.composer.render(dt);
     else this.renderer.render(this.scene, this.camera);
 
@@ -716,40 +785,118 @@ export class GalaxyEngine {
     this.adapt(dt);
   }
 
-  private updateShootingStar(dt: number) {
-    const mesh = this.shootingStar;
-    if (!mesh) return;
-    const mat = mesh.material as THREE.ShaderMaterial;
-    if (this.shootActive) {
-      this.shootElapsed += dt;
-      const prog = this.shootElapsed / 0.75;
+  private fireShootSlot(
+    slot: { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; active: boolean; elapsed: number; duration: number },
+    x: number,
+    y: number,
+    len: number,
+    height: number,
+    rot: number,
+    dir: number,
+    duration: number,
+  ) {
+    // Camera-local placement inside the upper frustum, angled like a falling meteor.
+    slot.mesh.position.set(x, y, -12);
+    slot.mesh.scale.set(dir * len, height, 1);
+    slot.mesh.rotation.z = -dir * rot;
+    slot.mat.uniforms.uProgress.value = 0;
+    slot.mat.uniforms.uOpacity.value = 0;
+    slot.mesh.visible = true;
+    slot.active = true;
+    slot.elapsed = 0;
+    slot.duration = duration;
+  }
+
+  private updateShootingStars(dt: number) {
+    if (this.shootSlots.length === 0) return;
+    const r = this.shootRng;
+    for (let i = 0; i < this.shootSlots.length; i++) {
+      const slot = this.shootSlots[i];
+      if (!slot.active) continue;
+      slot.elapsed += dt;
+      const prog = slot.elapsed / slot.duration;
       if (prog >= 1) {
-        this.shootActive = false;
-        mesh.visible = false;
-        mat.uniforms.uOpacity.value = 0;
-        this.shootWait = 9 + this.shootRng.next() * 7;
+        slot.active = false;
+        slot.mesh.visible = false;
+        slot.mat.uniforms.uOpacity.value = 0;
       } else {
         const env = Math.min(1, prog / 0.15) * Math.min(1, (1 - prog) / 0.25);
-        mat.uniforms.uProgress.value = prog;
-        mat.uniforms.uOpacity.value = Math.max(0, env);
+        slot.mat.uniforms.uProgress.value = prog;
+        slot.mat.uniforms.uOpacity.value = Math.max(0, env);
+      }
+    }
+
+    // Delicate offset twin meteor scheduled shortly after Slot 0.
+    if (this.twinDelay >= 0) {
+      this.twinDelay -= dt;
+      if (this.twinDelay <= 0) {
+        this.twinDelay = -1;
+        const twin = this.shootSlots[1];
+        if (twin && !twin.active) {
+          this.fireShootSlot(twin, this.twinX, this.twinY, this.twinLen, this.twinHeight, this.twinRot, this.twinDir, this.twinDuration);
+        }
+      }
+    }
+
+    this.shootWait -= dt;
+    if (this.shootWait > 0) return;
+    const slot = this.shootSlots[0];
+    if (slot.active) return;
+    const d = 12;
+    const hh = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) * d;
+    const dir = r.next() < 0.5 ? 1 : -1;
+    const x = (r.next() - 0.5) * hh * 1.5;
+    const y = hh * (0.38 + r.next() * 0.3);
+    const len = hh * (1.15 + r.next() * 0.55);
+    const height = hh * 0.045;
+    const rot = 0.22 + r.next() * 0.2;
+    const duration = 0.65 + r.next() * 0.25;
+    this.fireShootSlot(slot, x, y, len, height, rot, dir, duration);
+    this.shootWait = 3.0 + r.next() * 2.2;
+    if (r.next() < 0.32) {
+      this.twinDelay = 0.28 + r.next() * 0.27;
+      this.twinX = x - dir * hh * 0.1;
+      this.twinY = y - hh * 0.12;
+      this.twinLen = len * 0.72;
+      this.twinHeight = height * 0.72;
+      this.twinRot = rot + 0.04;
+      this.twinDir = dir;
+      this.twinDuration = duration * 0.85;
+    }
+  }
+
+  private updateComet(dt: number) {
+    const mesh = this.cometMesh;
+    const mat = this.cometMat;
+    if (!mesh || !mat) return;
+    if (this.cometActive) {
+      this.cometElapsed += dt;
+      const p = this.cometElapsed / 11;
+      if (p >= 1) {
+        this.cometActive = false;
+        mesh.visible = false;
+        mat.uniforms.uOpacity.value = 0;
+        this.cometWait = 14 + this.cometRng.next() * 4;
+      } else {
+        const env = THREE.MathUtils.smoothstep(p, 0, 0.16) * (1 - THREE.MathUtils.smoothstep(p, 0.80, 1));
+        mat.uniforms.uProgress.value = p;
+        mat.uniforms.uOpacity.value = env;
+        mat.uniforms.uTime.value = this.time;
       }
       return;
     }
-    this.shootWait -= dt;
-    if (this.shootWait > 0) return;
-    const d = 12;
+    this.cometWait -= dt;
+    if (this.cometWait > 0) return;
+    const d = 180;
     const hh = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) * d;
-    const r = this.shootRng;
-    // Camera-local placement inside the upper frustum, angled like a falling meteor.
-    mesh.position.set((r.next() - 0.5) * hh * 1.4, hh * (0.42 + r.next() * 0.28), -d);
-    const len = hh * (0.9 + r.next() * 0.5);
-    mesh.scale.set(len, hh * 0.045, 1);
-    mesh.rotation.z = -(0.22 + r.next() * 0.2);
+    mesh.position.set(hh * 0.28, hh * 0.60, -d);
+    mesh.scale.set(hh * 1.15, hh * 0.16, 1);
+    this.cometActive = true;
+    this.cometElapsed = 0;
+    mesh.visible = true;
     mat.uniforms.uProgress.value = 0;
     mat.uniforms.uOpacity.value = 0;
-    mesh.visible = true;
-    this.shootActive = true;
-    this.shootElapsed = 0;
+    mat.uniforms.uTime.value = this.time;
   }
 
   /** If frames are slow, lower the pixel ratio rather than stutter. */
@@ -802,10 +949,13 @@ export class GalaxyEngine {
     }
     this.bloom?.dispose();
     this.composer?.dispose();
-    if (this.shootingStar) {
-      this.camera.remove(this.shootingStar);
-      this.shootingStar = null;
+    for (let i = 0; i < this.shootSlots.length; i++) this.camera.remove(this.shootSlots[i].mesh);
+    this.shootSlots.length = 0;
+    if (this.cometMesh) {
+      this.camera.remove(this.cometMesh);
+      this.cometMesh = null;
     }
+    this.cometMat = null;
     this.scene.remove(this.camera);
     this.scene.remove(this.planetSystem.group);
     this.planetSystem.dispose();

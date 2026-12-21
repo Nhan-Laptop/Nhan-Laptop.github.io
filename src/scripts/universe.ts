@@ -148,7 +148,7 @@ if (!webglAvailable()) {
     reducedMotion: reduced,
     interactive: !reduced,
     zoom: !reduced,
-    spin: 0.004,
+    spin: 0.015,
     planets: 'universe',
     shootingStar: false,
     onFrame: (e) => renderMarkers(e),
