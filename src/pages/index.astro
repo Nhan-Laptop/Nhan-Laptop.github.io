@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import SplitText from '../components/SplitText.astro';
+import newsreaderItalicUrl from '@fontsource-variable/newsreader/files/newsreader-latin-wght-italic.woff2?url';
 import { countByCategory, getSummaries } from '../lib/posts';
 import { url, CATEGORIES, SITE, formatDate, hash } from '../lib/site';
 
@@ -33,6 +34,7 @@ const chapterSection = 'pointer-events-none relative z-10 flex min-h-[76svh] sm:
 ---
 
 <Base starfield={false} bodyClass="home" description={SITE.description} path={url('/')}>
+  <link slot="head" rel="preload" as="font" type="font/woff2" crossorigin href={newsreaderItalicUrl} />
   <link slot="head" rel="preload" as="image" href={url('/galaxy-poster.webp')} media="(min-width: 768px)" fetchpriority="high" />
   <link slot="head" rel="preload" as="image" href={url('/galaxy-poster-mobile.webp')} media="(max-width: 767.98px)" fetchpriority="high" />
 

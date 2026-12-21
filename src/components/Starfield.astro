@@ -27,10 +27,13 @@ const stars = Array.from({ length: 260 }, () => {
   </div>
   <svg class="absolute inset-0 size-full opacity-75" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice">
     <defs>
-      <filter id="star-glow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="1.4"></feGaussianBlur></filter>
+      <radialGradient id="sg">
+        <stop offset="0%" stop-color="#f4f6fc" stop-opacity="0.55" />
+        <stop offset="100%" stop-color="#f4f6fc" stop-opacity="0" />
+      </radialGradient>
     </defs>
     {stars.map((s) => <circle cx={s.x} cy={s.y} r={s.r} fill={s.c} opacity={s.o} />)}
-    {stars.filter((s) => Number(s.r) > 1).map((s) => <circle cx={s.x} cy={s.y} r={Number(s.r) * 2.6} fill={s.c} opacity="0.25" filter="url(#star-glow)" />)}
+    {stars.filter((s) => Number(s.r) > 1).map((s) => <circle cx={s.x} cy={s.y} r={Number(s.r) * 3.2} fill="url(#sg)" opacity="0.35" />)}
   </svg>
   <!-- Calm central atmospheric reading well so stars frame the periphery without speckling behind prose -->
   <div

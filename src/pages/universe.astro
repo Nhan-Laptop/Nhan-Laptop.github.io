@@ -18,7 +18,17 @@ const colors = Object.fromEntries(CATEGORY_ORDER.map((k) => [k, CATEGORIES[k].co
   bodyClass="overflow-hidden"
 >
   <div class="fixed inset-0 bg-void">
-    <img src={url('/galaxy-poster.webp')} alt="" aria-hidden="true" class="absolute inset-0 size-full object-cover opacity-60" data-poster />
+    <picture data-poster class="absolute inset-0 size-full">
+      <source media="(max-width: 767.98px)" srcset={url('/galaxy-poster-mobile.webp')} width="900" height="1600" />
+      <img
+        src={url('/galaxy-poster.webp')}
+        alt=""
+        aria-hidden="true"
+        width="1920"
+        height="1080"
+        class="size-full object-cover opacity-60"
+      />
+    </picture>
     <canvas data-galaxy class="absolute inset-0 size-full opacity-0 transition-opacity duration-[1400ms] cursor-grab" aria-hidden="true"></canvas>
     <div data-markers class="pointer-events-none absolute inset-0 overflow-hidden"></div>
   </div>
@@ -40,7 +50,7 @@ const colors = Object.fromEntries(CATEGORY_ORDER.map((k) => [k, CATEGORIES[k].co
           }
         </div>
       </div>
-      <button type="button" data-list-toggle aria-expanded="false" aria-controls="star-list" class="chip pointer-events-auto bg-void/50 backdrop-blur-md">List view</button>
+      <button type="button" data-list-toggle aria-expanded="false" aria-controls="star-list" class="chip pointer-events-auto min-h-11 bg-void/50 backdrop-blur-md">List view</button>
     </div>
   </div>
 

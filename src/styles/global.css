@@ -6,6 +6,34 @@
 @import './code.css';
 @import './pet.css';
 
+@font-face {
+  font-family: 'TightSans Fallback';
+  src: local('Arial'), local('Helvetica Neue'), local('DejaVu Sans');
+  size-adjust: 92%;
+  ascent-override: 105%;
+  descent-override: 26%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Newsreader Fallback';
+  src: local('Georgia'), local('DejaVu Serif');
+  font-style: italic;
+  size-adjust: 96%;
+  ascent-override: 98%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono Fallback';
+  src: local('DejaVu Sans Mono'), local('Liberation Mono'), local('Courier New');
+  size-adjust: 98%;
+  ascent-override: 102%;
+  descent-override: 28%;
+  line-gap-override: 0%;
+}
+
 @theme {
   --color-void: #020309;
   --color-deep: #060913;
@@ -21,9 +49,9 @@
   --color-aurora: #88f2c8;
   --color-rose: #ffa6c0;
 
-  --font-sans: 'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SFMono-Regular', monospace;
-  --font-serif: 'Newsreader Variable', ui-serif, Georgia, serif;
+  --font-sans: 'Inter Tight Variable', 'TightSans Fallback', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono Fallback', ui-monospace, 'SFMono-Regular', monospace;
+  --font-serif: 'Newsreader Variable', 'Newsreader Fallback', ui-serif, Georgia, serif;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out-quint: cubic-bezier(0.83, 0, 0.17, 1);
@@ -122,6 +150,13 @@
     backdrop-filter: blur(14px) saturate(135%);
     -webkit-backdrop-filter: blur(14px) saturate(135%);
   }
+  @media (max-width: 767px) {
+    .glass {
+      background: linear-gradient(168deg, rgb(14 18 34 / 0.90) 0%, rgb(6 9 18 / 0.95) 100%);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+  }
 
   .cosmic-scrim {
     position: relative;
@@ -172,9 +207,6 @@
   [data-hud] {
     opacity: 0;
     visibility: hidden;
-    transition:
-      opacity 420ms ease,
-      visibility 420ms ease;
   }
   html.js [data-hud][data-hud-ready='true'] {
     opacity: 1;
@@ -183,6 +215,7 @@
   html.js [data-hud][data-hud-faded='true'] {
     opacity: 0;
     pointer-events: none;
+    transition: opacity 420ms ease;
   }
 
   .eyebrow {
@@ -338,6 +371,13 @@
       opacity 0.9s var(--ease-out-expo);
     transition-delay: calc(var(--w, 0) * 55ms + 120ms);
   }
+  /* Keep above-the-fold H1s and opening section text immediately visible at FCP/LCP. */
+  .js h1 .split-word > span,
+  .js main > header [data-reveal],
+  .js main > section:first-of-type [data-reveal] {
+    opacity: 1;
+    transform: none;
+  }
   .js .is-in .split-word > span,
   .js .split-word.is-in > span {
     transform: none;
@@ -404,7 +444,7 @@
   }
 }
 
-/* Universe map markers: fixed 44x44 touch hit box; inner ::before dot scales by depth (--s) */
+/* Universe map markers: fixed 44x44 desktop / 32x32 mobile touch hit box; inner ::before dot scales by depth (--s) */
 .star-marker {
   position: absolute;
   left: 0;
@@ -416,6 +456,16 @@
   pointer-events: auto;
   cursor: pointer;
   background: transparent;
+}
+@media (max-width: 699px) {
+  .star-marker {
+    width: 32px;
+    height: 32px;
+    margin: -16px 0 0 -16px;
+  }
+  .star-marker::before {
+    filter: none;
+  }
 }
 .star-marker::before,
 .star-marker::after {

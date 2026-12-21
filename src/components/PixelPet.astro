@@ -41,7 +41,9 @@ const panels = [
           width="72"
           height="58"
           draggable="false"
+          loading="lazy"
           decoding="async"
+          fetchpriority="low"
         />
       </div>
     </div>
@@ -99,7 +101,7 @@ const panels = [
             aria-label="Switch pet (current: Fox)"
             title="Switch pet (current: Fox)"
           >
-            <img data-pet-switch-icon src={foxIcon} alt="" width="20" height="20" draggable="false" />
+            <img data-pet-switch-icon src={foxIcon} alt="" width="20" height="20" draggable="false" loading="lazy" decoding="async" />
           </button>
         ) : (
           <button

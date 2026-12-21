@@ -17,14 +17,15 @@ import { url } from '../lib/site';
   class="fixed inset-x-0 top-0 z-50 border-b border-line bg-void/78 backdrop-blur-md transition-[background-color,border-color,backdrop-filter] duration-500 lg:border-b-0 lg:bg-transparent lg:backdrop-blur-none data-[scrolled]:lg:border-b data-[scrolled]:lg:border-line data-[scrolled]:lg:bg-void/85 data-[scrolled]:lg:backdrop-blur-lg"
 >
   <div class="shell flex h-[var(--header-h)] items-center justify-between gap-3">
-    <a href={url('/')} class="group flex min-h-11 items-center gap-3 rounded-full pr-2 text-[15px] font-medium" aria-label="Nhan security log, home">
+    <a href={url('/')} class="group flex min-h-11 items-center gap-3 rounded-full pr-2 text-[15px] font-medium">
       <span class="relative grid size-9 place-items-center overflow-hidden rounded-full ring-1 ring-line-strong shadow-[0_4px_14px_rgb(0_0_0/0.5)]">
-        <img src={url('/self.webp')} alt="" width="36" height="36" class="size-full object-cover" />
+        <img src={url('/self-avatar.webp')} alt="" width="36" height="36" decoding="async" class="size-full object-cover" />
       </span>
       <span class="flex flex-col leading-tight">
-        <span class="text-ink">nhan</span>
+        <span class="text-ink">nhan</span>{' '}
         <span class="font-mono text-xs text-mist transition-colors group-hover:text-ink">security log</span>
       </span>
+      <span class="sr-only"> — home</span>
     </a>
 
     <nav
@@ -60,11 +61,12 @@ import { url } from '../lib/site';
         type="button"
         data-cmdk-open
         class="flex min-h-11 min-w-11 items-center justify-center gap-3 rounded-full border border-line-strong/80 bg-panel/80 px-3 text-sm text-mist shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] backdrop-blur-md transition-colors hover:border-line-strong hover:bg-panel-raised/90 hover:text-ink sm:justify-start sm:pl-3.5 sm:pr-2.5"
-        aria-label="Search posts"
+        aria-haspopup="dialog"
+        aria-keyshortcuts="Control+K /"
       >
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
-        <span class="hidden sm:inline">Search</span>
-        <kbd class="hidden rounded-full border border-line-strong bg-void/65 px-2 py-0.5 font-mono text-xs text-mist sm:inline">⌘K</kbd>
+        <span class="sr-only sm:not-sr-only">Search</span><span class="sr-only"> posts</span>
+        <kbd aria-hidden="true" class="hidden rounded-full border border-line-strong bg-void/65 px-2 py-0.5 font-mono text-xs text-mist sm:inline">⌘K</kbd>
       </button>
       <button
         type="button"

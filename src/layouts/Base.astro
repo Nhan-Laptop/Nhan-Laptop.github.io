@@ -1,5 +1,7 @@
 ---
 import '../styles/global.css';
+import interTightLatinUrl from '@fontsource-variable/inter-tight/files/inter-tight-latin-wght-normal.woff2?url';
+import jetbrainsMonoLatinUrl from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import CommandPalette from '../components/CommandPalette.astro';
@@ -59,6 +61,8 @@ const image = new URL(ogImage, SITE.url).href;
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content={image} />
     <link rel="icon" href={url('/favicon.svg')} type="image/svg+xml" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href={interTightLatinUrl} />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href={jetbrainsMonoLatinUrl} />
     <link rel="alternate" type="application/rss+xml" title={SITE.name} href={url('/rss.xml')} />
     <link rel="sitemap" href={url('/sitemap-index.xml')} />
     <script is:inline>document.documentElement.classList.add('js');</script>
@@ -80,7 +84,27 @@ const image = new URL(ogImage, SITE.url).href;
     <PixelPet />
     <script>
       import '../scripts/ui';
-      import '../scripts/pet/index';
+
+      let petLoaded = false;
+      const loadPet = () => {
+        if (petLoaded) return;
+        petLoaded = true;
+        void import('../scripts/pet/index');
+      };
+      document.querySelector('[data-pet-header-trigger]')?.addEventListener('pointerdown', loadPet, { once: true });
+      document.querySelector('[data-pet-header-trigger]')?.addEventListener('click', loadPet, { once: true });
+      const schedulePet = () => {
+        if ('requestIdleCallback' in window) {
+          (window as unknown as { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => void }).requestIdleCallback(
+            loadPet,
+            { timeout: 1400 },
+          );
+        } else {
+          setTimeout(loadPet, 450);
+        }
+      };
+      if (document.readyState === 'complete') schedulePet();
+      else addEventListener('load', schedulePet, { once: true });
     </script>
   </body>
 </html>

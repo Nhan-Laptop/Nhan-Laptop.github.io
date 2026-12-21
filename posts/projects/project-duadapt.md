@@ -604,6 +604,6 @@ The widget below is a **conceptual, illustrative simulation** built to build int
 
 ## References
 
-1. **Tor Project.** *Tor Onion Service Introduction Protocol (including Proof-of-Work).* <https://spec.torproject.org/intro/index.html>
-2. **Lee et al.** *Onions Got Puzzled: On the Challenges of Mitigating Denial-of-Service Problems in Tor Onion Services.* USENIX Security '25. <https://www.usenix.org/conference/usenixsecurity25/presentation/lee>
-3. **Schulman et al.** *Proximal Policy Optimization Algorithms.* arXiv:1707.06347. <https://arxiv.org/abs/1707.06347>
+1. **Tor Project.** [Tor Onion Service Introduction Protocol (including Proof-of-Work)](https://spec.torproject.org/intro/index.html).
+2. **Lee et al.** [Onions Got Puzzled: On the Challenges of Mitigating Denial-of-Service Problems in Tor Onion Services](https://www.usenix.org/conference/usenixsecurity25/presentation/lee). USENIX Security '25.
+3. **Schulman et al.** [Proximal Policy Optimization Algorithms](https://arxiv.org/abs/1707.06347) (arXiv:1707.06347).

@@ -206,7 +206,10 @@ async function copyText(text: string, successMessage: string) {
   }
 }
 
+let singleton: { open: (initialText?: string, deferFocus?: boolean) => void } | null = null;
+
 export function initCommandPalette() {
+  if (singleton) return singleton;
   const dialog = document.querySelector<HTMLDialogElement>('[data-cmdk]');
   const input = dialog?.querySelector<HTMLInputElement>('[data-cmdk-input]');
   const clearBtn = dialog?.querySelector<HTMLButtonElement>('[data-cmdk-clear]');
@@ -1037,4 +1040,7 @@ export function initCommandPalette() {
       openPalette('', true);
     }
   });
+
+  singleton = { open: openPalette };
+  return singleton;
 }

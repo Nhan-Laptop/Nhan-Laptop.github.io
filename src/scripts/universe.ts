@@ -117,58 +117,120 @@ if (!webglAvailable()) {
   setList(true);
 } else {
   const tmp = new THREE.Vector3();
+  const projX = new Float32Array(markers.length);
+  const projY = new Float32Array(markers.length);
+  const projScale = new Float32Array(markers.length);
+  const projZ = new Int32Array(markers.length);
+  const projShow = new Uint8Array(markers.length);
+
   const renderMarkers = (e: GalaxyEngine) => {
+    const narrow = window.innerWidth < 700;
+    const minY = narrow ? 344 : 16;
+    const maxY = narrow ? Math.max(minY + 120, window.innerHeight - 82) : window.innerHeight - 16;
+    const minX = 22;
+    const maxX = Math.max(minX + 60, window.innerWidth - 22);
+
+    for (let i = 0; i < markers.length; i++) {
+      const m = markers[i];
+      const s = e.project(m.pos, tmp);
+      const show = s.visible && !hidden.has(m.p.c);
+      projShow[i] = show ? 1 : 0;
+      if (!show) continue;
+      const near = Math.max(0, Math.min(1, 1 - (s.depth - 20) / 140));
+      projX[i] = narrow ? Math.min(maxX, Math.max(minX, s.x)) : s.x;
+      projY[i] = narrow ? Math.min(maxY, Math.max(minY, s.y)) : s.y;
+      projScale[i] = 0.75 + near * 0.5;
+      projZ[i] = 1000 - Math.round(s.depth);
+    }
+
+    // On narrow mobile screens, gently separate colliding star markers so every touch target stays >= 32x32 unobscured.
+    if (narrow) {
+      const minDist = 36;
+      const minDistSq = minDist * minDist;
+      for (let pass = 0; pass < 4; pass++) {
+        for (let i = 0; i < markers.length; i++) {
+          if (!projShow[i]) continue;
+          for (let j = i + 1; j < markers.length; j++) {
+            if (!projShow[j]) continue;
+            let dx = projX[j] - projX[i];
+            let dy = projY[j] - projY[i];
+            const d2 = dx * dx + dy * dy;
+            if (d2 >= minDistSq) continue;
+            const d = Math.sqrt(d2) || 0.01;
+            const push = (minDist - d) * 0.52;
+            dx = (dx / d) * push;
+            dy = (dy / d) * push;
+            projX[i] = Math.min(maxX, Math.max(minX, projX[i] - dx));
+            projY[i] = Math.min(maxY, Math.max(minY, projY[i] - dy));
+            projX[j] = Math.min(maxX, Math.max(minX, projX[j] + dx));
+            projY[j] = Math.min(maxY, Math.max(minY, projY[j] + dy));
+          }
+        }
+      }
+    }
+
     for (let i = 0; i < markers.length; i++) {
       const m = markers[i];
       const c = markerCache[i];
-      const s = e.project(m.pos, tmp);
-      const show = s.visible && !hidden.has(m.p.c);
+      const show = projShow[i] === 1;
       if (show !== c.show) {
         c.show = show;
         m.b.style.display = show ? '' : 'none';
       }
       if (!show) continue;
-      const near = Math.max(0, Math.min(1, 1 - (s.depth - 20) / 140));
-      const scale = 0.75 + near * 0.5;
-      const z = 1000 - Math.round(s.depth);
-      if (Math.abs(s.x - c.x) >= 0.25 || Math.abs(s.y - c.y) >= 0.25 || Math.abs(scale - c.scale) >= 0.01 || z !== c.z) {
-        c.x = s.x;
-        c.y = s.y;
+      const x = projX[i];
+      const y = projY[i];
+      const scale = projScale[i];
+      const z = projZ[i];
+      if (Math.abs(x - c.x) >= 0.25 || Math.abs(y - c.y) >= 0.25 || Math.abs(scale - c.scale) >= 0.01 || z !== c.z) {
+        c.x = x;
+        c.y = y;
         c.scale = scale;
         c.z = z;
-        m.b.style.transform = `translate3d(${s.x}px, ${s.y}px, 0)`;
+        m.b.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
         m.b.style.setProperty('--s', scale.toFixed(3));
         m.b.style.zIndex = String(z);
       }
     }
   };
-  engine = new GalaxyEngine(canvas, {
-    poses: [{ target: [0, 0, 0], dist: 105, azimuth: 0.3, elevation: 0.95 }],
-    quality: reduced || isMobile ? 'low' : 'auto',
-    reducedMotion: reduced,
-    interactive: !reduced,
-    zoom: !reduced,
-    spin: 0.015,
-    planets: 'universe',
-    shootingStar: false,
-    onFrame: (e) => renderMarkers(e),
-  });
-  canvas.style.opacity = '1';
+  const startUniverse = () => {
+    engine = new GalaxyEngine(canvas, {
+      poses: [{ target: [0, 0, 0], dist: isMobile ? 138 : 105, azimuth: 0.3, elevation: 0.95, shiftY: isMobile ? 0.22 : 0 }],
+      quality: reduced || isMobile ? 'low' : 'auto',
+      reducedMotion: reduced,
+      interactive: !reduced,
+      zoom: !reduced,
+      spin: 0.015,
+      planets: 'universe',
+      shootingStar: false,
+      onFrame: (e) => renderMarkers(e),
+    });
+    canvas.style.opacity = '1';
+    if (reduced) {
+      engine.renderOnce();
+    } else {
+      engine.start();
+    }
+    // Deep link: /universe.html#ctf/writeup-x
+    const fromHash = decodeURIComponent(location.hash.slice(1));
+    const target = posts.find((p) => p.id === fromHash);
+    if (target) setTimeout(() => select(target, false), 600);
+  };
+
   document.querySelectorAll<HTMLButtonElement>('[data-zoom]').forEach((b) =>
     b.addEventListener('click', () => {
+      if (!engine) return;
       const z = b.dataset.zoom;
-      if (z === 'in') engine!.zoomBy(0.75);
-      else if (z === 'out') engine!.zoomBy(1.33);
+      if (z === 'in') engine.zoomBy(0.75);
+      else if (z === 'out') engine.zoomBy(1.33);
       else {
-        engine!.resetView();
+        engine.resetView();
         select(null);
       }
-      if (reduced) engine?.renderOnce();
+      if (reduced) engine.renderOnce();
     }),
   );
   if (reduced) {
-    // Render on demand only: zero continuous WebGL rAF loops under reduced motion.
-    engine.renderOnce();
     let resizeRaf = 0;
     addEventListener(
       'resize',
@@ -181,8 +243,6 @@ if (!webglAvailable()) {
       },
       { passive: true },
     );
-  } else {
-    engine.start();
   }
   addEventListener('pagehide', (event) => {
     if (event.persisted) {
@@ -195,8 +255,6 @@ if (!webglAvailable()) {
   addEventListener('pageshow', (event) => {
     if (event.persisted && engine && !reduced) engine.start();
   });
-  // Deep link: /universe.html#ctf/writeup-x
-  const fromHash = decodeURIComponent(location.hash.slice(1));
-  const target = posts.find((p) => p.id === fromHash);
-  if (target) setTimeout(() => select(target, false), 600);
+
+  requestAnimationFrame(startUniverse);
 }

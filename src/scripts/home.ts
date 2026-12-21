@@ -278,7 +278,11 @@ if (document.fonts?.ready) {
   });
 }
 
-// Wait for first paint so the hero text animates in before the GPU work starts.
-if (posterMode) void boot();
-else if ('requestIdleCallback' in window) (window as any).requestIdleCallback(() => void boot(), { timeout: 600 });
-else setTimeout(() => void boot(), 200);
+// Wait for first paint so the hero text renders cleanly before starting canvas/GPU work.
+if (posterMode) {
+  void boot();
+} else if ('requestIdleCallback' in window) {
+  (window as any).requestIdleCallback(() => void boot(), { timeout: isMobileSky ? 1600 : 600 });
+} else {
+  setTimeout(() => void boot(), isMobileSky ? 450 : 200);
+}

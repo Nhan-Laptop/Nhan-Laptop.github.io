@@ -3,40 +3,7 @@
 const article = document.querySelector<HTMLElement>('[data-article]');
 const bar = document.querySelector<HTMLElement>('[data-progress]');
 
-function progress() {
-  if (!article || !bar) return;
-  const r = article.getBoundingClientRect();
-  const total = r.height - innerHeight * 0.6;
-  const p = Math.min(1, Math.max(0, -r.top / Math.max(1, total)));
-  bar.style.transform = `scaleX(${p})`;
-}
-addEventListener('scroll', progress, { passive: true });
-addEventListener('resize', progress);
-progress();
-
-/* TOC scroll-spy */
-const links = new Map<string, HTMLElement>();
-document.querySelectorAll<HTMLElement>('[data-toc-link]').forEach((a) => links.set(a.dataset.tocLink!, a));
-if (links.size) {
-  const headings = [...links.keys()].map((id) => document.getElementById(id)).filter(Boolean) as HTMLElement[];
-  let current = '';
-  const spy = () => {
-    let id = headings[0]?.id || '';
-    for (const h of headings) if (h.getBoundingClientRect().top < innerHeight * 0.3) id = h.id;
-    if (id === current) return;
-    const previous = links.get(current);
-    previous?.removeAttribute('data-active');
-    previous?.removeAttribute('aria-current');
-    const next = links.get(id);
-    next?.setAttribute('data-active', '');
-    next?.setAttribute('aria-current', 'location');
-    current = id;
-  };
-  addEventListener('scroll', spy, { passive: true });
-  spy();
-}
-
-/* Code blocks: language label + copy button + polite live announcement */
+/* 1. Perform all DOM writes FIRST (zero interleaved read-write forced reflows). */
 if (article) {
   const copyStatus = document.createElement('span');
   copyStatus.className = 'sr-only';
@@ -48,8 +15,8 @@ if (article) {
   article.querySelectorAll('pre > code').forEach((code) => {
     const pre = code.parentElement!;
     const lang = [...code.classList].find((c) => c.startsWith('language-'))?.slice(9) || 'text';
-    const bar = document.createElement('div');
-    bar.className = 'code-bar';
+    const codeBar = document.createElement('div');
+    codeBar.className = 'code-bar';
     const label = document.createElement('span');
     label.textContent = lang;
     const btn = document.createElement('button');
@@ -75,8 +42,8 @@ if (article) {
         btn.textContent = 'Press ⌘C';
       }
     });
-    bar.append(label, btn);
-    pre.prepend(bar);
+    codeBar.append(label, btn);
+    pre.prepend(codeBar);
   });
 }
 
@@ -133,12 +100,71 @@ box?.addEventListener('close', () => {
   if (trigger && trigger.isConnected) trigger.focus();
 });
 
-/* DUAdapt conceptual simulation: lazy-load only on pages that embed the widget. */
+/* 2. Batched geometry measurement + zero-reflow scroll handler for progress & TOC spy. */
+const links = new Map<string, HTMLElement>();
+document.querySelectorAll<HTMLElement>('[data-toc-link]').forEach((a) => links.set(a.dataset.tocLink!, a));
+const headings = [...links.keys()].map((id) => document.getElementById(id)).filter(Boolean) as HTMLElement[];
+
+let articleTop = 0;
+let articleTotal = 1;
+let headingTops: number[] = [];
+let viewH = window.innerHeight;
+let current = '';
+
+function measure() {
+  const y = window.scrollY;
+  viewH = window.innerHeight;
+  if (article) {
+    const r = article.getBoundingClientRect();
+    articleTop = r.top + y;
+    articleTotal = Math.max(1, r.height - viewH * 0.6);
+  }
+  headingTops = headings.map((h) => h.getBoundingClientRect().top + y);
+}
+
+function updateOnScroll() {
+  const y = window.scrollY;
+  if (article && bar) {
+    const p = Math.min(1, Math.max(0, (y - articleTop) / articleTotal));
+    bar.style.transform = `scaleX(${p})`;
+  }
+  if (headings.length) {
+    const threshold = y + viewH * 0.3;
+    let id = headings[0]!.id;
+    for (let i = 0; i < headings.length; i++) {
+      if (headingTops[i]! < threshold) id = headings[i]!.id;
+    }
+    if (id !== current) {
+      const previous = links.get(current);
+      previous?.removeAttribute('data-active');
+      previous?.removeAttribute('aria-current');
+      const next = links.get(id);
+      next?.setAttribute('data-active', '');
+      next?.setAttribute('aria-current', 'location');
+      current = id;
+    }
+  }
+}
+
+let measureRaf = 0;
+const scheduleMeasure = () => {
+  if (measureRaf) return;
+  measureRaf = requestAnimationFrame(() => {
+    measureRaf = 0;
+    measure();
+    updateOnScroll();
+  });
+};
+
+scheduleMeasure();
+addEventListener('scroll', updateOnScroll, { passive: true });
+addEventListener('resize', scheduleMeasure, { passive: true });
+if (document.fonts?.ready) void document.fonts.ready.then(scheduleMeasure);
+
+/* Lazy-load DUAdapt interactive conceptual widgets only when present on the page. */
 if (document.querySelector('[data-duadapt-sim]')) {
   void import('./duadapt-sim').then(({ initDuadaptSim }) => initDuadaptSim());
 }
-
-/* DUAdapt explorable observatory visuals: lazy-load only on pages that embed the figures. */
 if (document.querySelector('[data-duadapt-viz]')) {
   void import('./duadapt-explorable').then(({ initDuadaptExplorable }) => initDuadaptExplorable());
 }
