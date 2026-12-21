@@ -10,6 +10,7 @@ export interface PostSummary {
   date: string;
   summary: string;
   tags: string[];
+  status?: string;
   category: CategoryKey;
   topic: string;
   minutes: number;
@@ -34,6 +35,7 @@ export function toSummary(post: Post): PostSummary {
     date: post.data.date,
     summary: post.data.summary,
     tags: post.data.tags,
+    status: post.data.status,
     category: post.data.category,
     topic: post.data.topic,
     minutes: post.data.minutes,

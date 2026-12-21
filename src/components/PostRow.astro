@@ -31,6 +31,14 @@ const cat = CATEGORIES[post.category];
       <h3 class="text-xl font-medium leading-snug tracking-[-0.018em] text-ink sm:text-[21px]">
         <a href={post.href} class="after:absolute after:inset-0" style={`view-transition-name: t-${hash(post.id)}`}>{post.title}</a>
       </h3>
+      {
+        post.status && (
+          <p class="mt-2.5 inline-flex max-w-full items-center gap-2 rounded-full border border-aurora/35 bg-aurora/12 px-3 py-1 font-mono text-xs text-aurora">
+            <span class="size-1.5 shrink-0 rounded-full bg-aurora" aria-hidden="true" />
+            <span class="min-w-0">{post.status}</span>
+          </p>
+        )
+      }
       {showSummary && post.summary && <p class="mt-2 line-clamp-2 max-w-3xl text-[15px] leading-relaxed text-mist">{post.summary}</p>}
       {
         showTags && post.tags.length > 0 && (

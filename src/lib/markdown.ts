@@ -18,6 +18,7 @@ export interface PostMeta {
   date: string;
   tags: string[];
   summary: string;
+  status?: string;
 }
 
 export interface Heading {
@@ -38,7 +39,7 @@ function parseYamlScalar(value = ''): string {
 
 function parseFrontmatter(markdown: string) {
   const match = markdown.match(/^\s*---\s*\n([\s\S]*?)\n---\s*(?:\n|$)/);
-  const meta = { found: false, date: '', tags: [] as string[], summary: '' };
+  const meta = { found: false, date: '', tags: [] as string[], summary: '', status: '' };
   if (!match) return meta;
   meta.found = true;
   let key = '';
@@ -49,6 +50,7 @@ function parseFrontmatter(markdown: string) {
       const value = parseYamlScalar(keyMatch[2]);
       if (key === 'date') meta.date = value;
       if (key === 'summary') meta.summary = value;
+      if (key === 'status') meta.status = value;
       if (key === 'tags' && /^\[.*\]$/.test(value)) {
         meta.tags = value.slice(1, -1).split(',').map(parseYamlScalar).filter(Boolean);
       }
@@ -73,7 +75,7 @@ export function parseMarkdownMetadata(markdown: string): PostMeta {
   const tags = [...new Set((fm.tags.length ? fm.tags : inlineTags).map((t) => t.replace(/^#/, '').toLowerCase()))];
 
   const summary = fm.summary || (summaryMatch ? summaryMatch[1].trim() : '');
-  return { date: iso ? iso[1] : '', tags, summary };
+  return { date: iso ? iso[1] : '', tags, summary, status: fm.status || '' };
 }
 
 export function stripMetadataLines(markdown: string): string {
@@ -261,7 +263,7 @@ export function preprocessHackmdMarkdown(input: string): string {
   });
 
   // 2b) :::info / :::warning / :::success / :::danger -> callouts
-  text = text.replace(/^:::(info|warning|success|danger|note|tip)\s*\n([\s\S]*?)\n:::\s*$/gm, (_, kind, body) => {
+  text = text.replace(/^:::(info|warning|success|danger|note|tip)[ \t]*\n([\s\S]*?)\n:::[ \t]*$/gm, (_, kind, body) => {
     return `<div class="callout callout-${kind}">\n\n${body}\n\n</div>`;
   });
 

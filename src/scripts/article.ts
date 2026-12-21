@@ -132,3 +132,8 @@ box?.addEventListener('close', () => {
   lastTrigger = null;
   if (trigger && trigger.isConnected) trigger.focus();
 });
+
+/* DUAdapt conceptual simulation: lazy-load only on pages that embed the widget. */
+if (document.querySelector('[data-duadapt-sim]')) {
+  void import('./duadapt-sim').then(({ initDuadaptSim }) => initDuadaptSim());
+}

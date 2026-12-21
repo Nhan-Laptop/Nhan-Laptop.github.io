@@ -72,7 +72,7 @@ test('every local link, asset and poster in the built site resolves', async (t) 
 
 test('every publishable Markdown file builds at its historical URL with a canonical link', async () => {
   const files = await publishable();
-  assert.ok(files.length >= 25);
+  assert.ok(files.length >= 24);
   assert.ok(files.every((f) => f.includes('/')), 'publishable Markdown must live in a topic folder');
   for (const f of files) {
     const out = `posts/${f.replace(/\.md$/, '.html')}`;

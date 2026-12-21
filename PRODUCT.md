@@ -9,7 +9,7 @@ web
 ## Users
 
 - **Primary readers:** CTF players, cryptography learners, security students, and engineers reading long-form bilingual (Vietnamese and English) technical notes, competition writeups, and malware analysis series.
-- **Secondary visitors:** Peers, recruiters, and collaborators exploring research prototypes (`pi-ctf-solver`, verifier-guided RAG for crypto) and personal logs.
+- **Secondary visitors:** Peers, recruiters, and collaborators exploring research prototypes, security tooling, and personal logs.
 
 ## Product Purpose
 
@@ -40,8 +40,8 @@ A technical security notebook presented as an interactive astronomical observato
 
 ## Evidence on Hand
 
-- 27 published entries (26 Markdown posts + hand-written `daily-semester-log.astro`), verified by `tests/site.test.mjs`.
-- Real project dashboard screenshot (`public/assets/pi-ctf/dashboard.webp`), 24 WebP malware diagrams (`public/assets/malware/`), PKEET LaTeX/PDF assets, self-hosted portrait (`public/self.webp`), and real engine-rendered `public/galaxy-poster.webp` + `public/og.jpg`.
+- 26 published entries (25 Markdown posts + hand-written `daily-semester-log.astro`), verified by `tests/site.test.mjs`.
+- 24 WebP malware diagrams (`public/assets/malware/`), PKEET LaTeX/PDF assets, self-hosted portrait (`public/self.webp`), and real engine-rendered `public/galaxy-poster.webp` + `public/og.jpg`.
 - No external analytics, testimonials, or marketing claims; never invent metrics or placeholder imagery.
 
 ## Product Principles

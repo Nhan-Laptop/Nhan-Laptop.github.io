@@ -37,7 +37,16 @@ const tags = [...new Set(posts.flatMap((p) => p.tags))].sort();
 
   <section class="shell pb-24" aria-label={`${cat.plural} list`}>
     <div class="border-t border-line">
-      {posts.map((post, i) => <PostRow post={post} index={i} showTags />)}
+      {
+        posts.length > 0 ? (
+          posts.map((post, i) => <PostRow post={post} index={i} showTags />)
+        ) : (
+          <div class="py-14 text-base text-mist">
+            <p>No published entries here yet — a new research note is on the way.</p>
+            <a class="btn btn-ghost mt-6" href={url('/categories/index.html')}>All writing →</a>
+          </div>
+        )
+      }
     </div>
     {
       tags.length > 0 && (

@@ -16,6 +16,7 @@ interface Props {
   date: string;
   category: CategoryKey;
   tags: string[];
+  status?: string;
   minutes: number;
   headings: Heading[];
   path: string;
@@ -24,7 +25,7 @@ interface Props {
   next?: PostSummary | null;
   related?: PostSummary[];
 }
-const { id, title, summary, date, category, tags, minutes, headings, path, series, prev, next, related = [] } = Astro.props;
+const { id, title, summary, date, category, tags, status, minutes, headings, path, series, prev, next, related = [] } = Astro.props;
 const cat = CATEGORIES[category];
 const toc = headings.filter((h) => h.depth <= 3);
 ---
@@ -39,6 +40,14 @@ const toc = headings.filter((h) => h.depth <= 3);
       <span aria-hidden="true" class="text-dim">/</span>
       <a href={cat.href} class="flex items-center gap-2 hover:text-ink" style={`color:${cat.color}`}><span class="dot size-1.5"></span>{cat.plural}</a>
     </nav>
+    {
+      status && (
+        <p class="mt-4 inline-flex max-w-full items-center gap-2 rounded-full border border-aurora/35 bg-aurora/12 px-3.5 py-1 font-mono text-xs text-aurora" data-reveal>
+          <span class="size-1.5 shrink-0 rounded-full bg-aurora" aria-hidden="true" />
+          <span class="min-w-0">{status}</span>
+        </p>
+      )
+    }
     <h1
       class="mt-5 max-w-4xl text-[clamp(2rem,1.35rem+2.4vw,3.4rem)] font-medium leading-[1.14] tracking-[-0.022em] text-balance text-ink"
       style={`view-transition-name: t-${hash(id)}`}

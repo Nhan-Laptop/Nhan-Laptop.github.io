@@ -15,9 +15,10 @@ const learning = posts.filter((p) => p.category === 'learning');
 const malware = learning.filter((p) => /malware-for-beginner-part-/i.test(p.id)).sort((a, b) => a.id.localeCompare(b.id));
 const crypto = learning.filter((p) => p.topic !== 'malware-binary').slice(0, 7);
 const life = posts.filter((p) => p.category === 'life');
-const byId = (id: string) => posts.find((p) => p.id === id);
-const pi = byId('projects/project-pi-ctf-solver');
-const rag = posts.find((p) => p.id.startsWith('projects/project-Verifier-Guided'));
+const projects = posts.filter((p) => p.category === 'project');
+const featuredProject = projects[0];
+const featuredStatus = featuredProject?.status?.replace(/\s*\([^)]*\)\s*$/, '').trim() ?? '';
+const featuredName = featuredProject?.title.split(':')[0].trim() ?? '';
 
 const chapters = [
   { id: 'top', label: 'Hello' },
@@ -105,7 +106,17 @@ const chapterSection = 'pointer-events-none relative z-10 flex min-h-[76svh] sm:
       <div class="cosmic-scrim pointer-events-auto flex max-w-[680px] flex-col gap-6 sm:gap-7">
         <p class="flex items-center gap-2.5 font-mono text-xs text-mist" data-reveal>
           <span class="inline-flex size-2 rounded-full bg-aurora" aria-hidden="true"></span>
-          <span>Currently building <a href={pi?.href ?? url('/categories/project.html')} class="link-underline text-ink">pi-ctf-solver</a></span>
+          <span>
+            {featuredProject ? (
+              featuredStatus ? (
+                <>{featuredStatus} — <a href={featuredProject.href} class="link-underline text-ink">{featuredName}</a></>
+              ) : (
+                <>Currently building <a href={featuredProject.href} class="link-underline text-ink">{featuredProject.title}</a></>
+              )
+            ) : (
+              <>Studying <a href={url('/categories/learning.html')} class="link-underline text-ink">lattice cryptography &amp; protocol security</a></>
+            )}
+          </span>
         </p>
         <h1 class="text-[clamp(2.65rem,1.4rem+4.2vw,5.15rem)] font-medium leading-[1.05] tracking-[-0.032em] text-balance">
           <SplitText text="Hi, I'm Nhan." class="block text-ink" />{' '}
@@ -171,61 +182,53 @@ const chapterSection = 'pointer-events-none relative z-10 flex min-h-[76svh] sm:
             <span class="split-word" style="--w:3"><span class="accent text-aurora">the boring part.</span></span>
           </h2>
           <p class="mt-3 max-w-xl text-base leading-relaxed text-mist sm:text-lg" data-reveal style="--i:1">
-            Security automation and verifier-guided multi-agent prototypes built for real CTF workflows.
+            Research prototypes, security tooling, and experimental systems built alongside my study notes.
           </p>
         </div>
 
-        <div class="mt-9 grid gap-5">
-          {
-            pi && (
-              <a href={pi.href} class="glass glass-lift group grid overflow-hidden rounded-[28px] sm:grid-cols-[1.05fr_1fr]" data-reveal>
-                <div class="flex flex-col gap-4 p-6 sm:p-8">
-                  <span class="flex items-center justify-between">
-                    <span
-                      class="size-10 rounded-full"
-                      style="background: radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--color-aurora) 42%, var(--color-ink)), var(--color-aurora) 42%, color-mix(in srgb, var(--color-aurora) 26%, var(--color-void))); box-shadow: 0 8px 24px color-mix(in srgb, var(--color-aurora) 28%, transparent);"
-                    />
-                    <span class="rounded-full border border-aurora/35 bg-aurora/12 px-3 py-1 font-mono text-xs text-aurora">active</span>
-                  </span>
-                  <span class="text-2xl font-medium tracking-[-0.025em] text-ink" style={`view-transition-name: t-${hash(pi.id)}`}>pi-ctf-solver</span>
-                  <span class="text-[15px] leading-relaxed text-mist">{pi.summary}</span>
-                  <span class="mt-auto pt-2 font-mono text-xs text-dim">pi package · agents · {formatDate(pi.date)}</span>
-                </div>
-                <div class="flex items-center p-3 sm:p-4 sm:pl-0">
-                  <div class="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-line-strong bg-deep shadow-[0_14px_36px_-10px_rgb(0_0_0/0.75)] sm:h-full sm:aspect-auto sm:min-h-52">
-                    <img
-                      src={url('/assets/pi-ctf/dashboard.webp')}
-                      alt="pi-ctf-solver live dashboard"
-                      loading="lazy"
-                      class="absolute inset-0 size-full object-cover object-left-top transition-transform duration-[1100ms] ease-[var(--ease-out-expo)] group-hover:scale-[1.04]"
-                    />
+        {
+          projects.length > 0 ? (
+            <div class="mt-9 grid gap-5">
+              {projects.map((p, i) => (
+                <a href={p.href} class="glass glass-lift group grid gap-5 rounded-[28px] p-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:p-8" data-reveal style={`--i:${i}`}>
+                  <div class="flex flex-col gap-3.5">
+                    <span class="flex flex-wrap items-center gap-3">
+                      <span
+                        class="size-9 shrink-0 rounded-full"
+                        style="background: radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--color-aurora) 42%, var(--color-ink)), var(--color-aurora) 42%, color-mix(in srgb, var(--color-aurora) 26%, var(--color-void))); box-shadow: 0 8px 24px color-mix(in srgb, var(--color-aurora) 28%, transparent);"
+                      />
+                      <span class="inline-flex max-w-full flex-wrap items-center gap-2 rounded-full border border-aurora/35 bg-aurora/12 px-3 py-1 font-mono text-xs text-aurora">
+                        <span class="min-w-0">{p.status || 'research prototype'}</span>
+                      </span>
+                    </span>
+                    <span class="text-2xl font-medium leading-snug tracking-[-0.025em] text-ink" style={`view-transition-name: t-${hash(p.id)}`}>{p.title}</span>
+                    <span class="max-w-2xl text-[15px] leading-relaxed text-mist">{p.summary}</span>
+                    <span class="font-mono text-xs text-dim">{formatDate(p.date)} · {p.minutes} min read</span>
                   </div>
-                </div>
-              </a>
-            )
-          }
-          {
-            rag && (
-              <a href={rag.href} class="glass glass-lift group grid gap-5 rounded-[28px] p-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:p-8" data-reveal style="--i:1">
-                <div class="flex flex-col gap-3.5">
-                  <span class="flex items-center gap-3">
-                    <span
-                      class="size-9 rounded-full"
-                      style="background: radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--color-nebula) 42%, var(--color-ink)), var(--color-nebula) 42%, color-mix(in srgb, var(--color-nebula) 26%, var(--color-void))); box-shadow: 0 8px 24px color-mix(in srgb, var(--color-nebula) 28%, transparent);"
-                    />
-                    <span class="rounded-full border border-nebula/35 bg-nebula/12 px-3 py-1 font-mono text-xs text-nebula">research prototype</span>
+                  <span class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.08em] text-aurora transition-transform duration-300 group-hover:translate-x-1">
+                    Read project note →
                   </span>
-                  <span class="text-2xl font-medium leading-snug tracking-[-0.025em] text-ink" style={`view-transition-name: t-${hash(rag.id)}`}>{rag.title}</span>
-                  <span class="max-w-2xl text-[15px] leading-relaxed text-mist">{rag.summary}</span>
-                  <span class="font-mono text-xs text-dim">{formatDate(rag.date)} · {rag.minutes} min read</span>
-                </div>
-                <span class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.08em] text-nebula transition-transform duration-300 group-hover:translate-x-1">
-                  Read paper note →
-                </span>
-              </a>
-            )
-          }
-        </div>
+                </a>
+              ))}
+            </div>
+          ) : (
+            <div class="glass mt-9 max-w-xl rounded-[28px] p-6 sm:p-8" data-reveal>
+              <span class="flex items-center justify-between">
+                <span
+                  class="size-10 rounded-full"
+                  style="background: radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--color-aurora) 42%, var(--color-ink)), var(--color-aurora) 42%, color-mix(in srgb, var(--color-aurora) 26%, var(--color-void))); box-shadow: 0 8px 24px color-mix(in srgb, var(--color-aurora) 28%, transparent);"
+                />
+                <span class="rounded-full border border-aurora/35 bg-aurora/12 px-3 py-1 font-mono text-xs text-aurora">in progress</span>
+              </span>
+              <h3 class="mt-5 text-2xl font-medium tracking-[-0.025em] text-ink">New research project note incoming</h3>
+              <p class="mt-3 text-[15px] leading-relaxed text-mist">Writing up the next research prototype and architecture notes. In the meantime, browse the cryptography study notes or explore the star map.</p>
+              <div class="mt-6 flex flex-wrap gap-3">
+                <a class="btn btn-ghost" href={url('/categories/learning.html')}>Browse study notes →</a>
+                <a class="btn btn-ghost" href={url('/universe.html')}>Explore the universe</a>
+              </div>
+            </div>
+          )
+        }
       </div>
     </div>
   </section>
@@ -342,7 +345,11 @@ const chapterSection = 'pointer-events-none relative z-10 flex min-h-[76svh] sm:
         <div class="glass flex flex-col gap-5 rounded-[28px] p-7 sm:p-8" data-reveal>
           <p class="font-mono text-xs uppercase tracking-[0.1em] text-star">/now</p>
           <ul class="flex flex-col gap-3.5 text-[17px] leading-snug text-ink">
-            <li><span class="text-mist">Building: </span>pi-ctf-solver, CTF automation as a Pi package</li>
+            {projects[0] ? (
+              <li><span class="text-mist">Research: </span><a class="link-underline text-aurora" href={projects[0].href}>{projects[0].title.split(':')[0]}</a> — accepted at ACM AsiaCCS '27 (Cycle 1)</li>
+            ) : (
+              <li><span class="text-mist">Building: </span>writing up the next research project note</li>
+            )}
             <li><span class="text-mist">Studying: </span>lattices: MP-LWE, PKEET, IBE/HIBE</li>
             <li><span class="text-mist">Just shipped: </span>Malware for Beginners, all {malware.length} parts</li>
             {life[0] && <li><span class="text-mist">Life: </span><a class="link-underline text-star" href={life[0].href}>{life[0].title}</a></li>}
