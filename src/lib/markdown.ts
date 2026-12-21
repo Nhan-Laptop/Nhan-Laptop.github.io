@@ -254,20 +254,58 @@ export function preprocessHackmdMarkdown(input: string): string {
   let text = input.replace(/\r\n/g, '\n');
 
   // 1) HackMD line-number suffix: ```python! -> ```python
-  text = text.replace(/^```([A-Za-z0-9_+\-]+)!\s*$/gm, '```$1');
+  text = text.replace(/^```([A-Za-z0-9_+\-]+)![ \t]*$/gm, '```$1');
 
-  // 2) :::spoiler -> <details>
-  text = text.replace(/:::spoiler(?:\s+([^\n]+))?\n([\s\S]*?)\n:::/g, (_, title, body) => {
+  // 2) Mask fenced code blocks so literal `:::` inside code never triggers or
+  //    terminates spoilers/callouts, while code inside spoilers survives intact.
+  const fences: string[] = [];
+  const sourceLines = text.split('\n');
+  const maskedLines: string[] = [];
+  for (let i = 0; i < sourceLines.length; i++) {
+    const line = sourceLines[i];
+    const trimmed = line.trim();
+    const opener = trimmed.match(/^(`{3,}|~{3,})/);
+    if (!opener || (opener[1][0] === '`' && trimmed.slice(opener[1].length).includes('`'))) {
+      maskedLines.push(line);
+      continue;
+    }
+    const char = opener[1][0];
+    const len = opener[1].length;
+    const closeRe = new RegExp(`^${char === '`' ? '`' : '~'}{${len},}[ \\t]*$`);
+    let close = -1;
+    for (let j = i + 1; j < sourceLines.length; j++) {
+      if (closeRe.test(sourceLines[j].trim())) {
+        close = j;
+        break;
+      }
+    }
+    if (close === -1) {
+      // Unclosed fence: leave the lines untouched.
+      maskedLines.push(line);
+      continue;
+    }
+    const token = `@@FENCE_${fences.length}@@`;
+    fences.push(sourceLines.slice(i, close + 1).join('\n'));
+    maskedLines.push(token);
+    i = close;
+  }
+  text = maskedLines.join('\n');
+
+  // 3) :::spoiler -> <details> (full lines, horizontal whitespace only)
+  text = text.replace(/^:::spoiler(?:[ \t]+([^\n]+))?[ \t]*\n([\s\S]*?)\n:::[ \t]*$/gm, (_, title, body) => {
     const safeTitle = (title || 'Bấm để xem chi tiết').trim();
     return `<details>\n<summary>${safeTitle}</summary>\n\n${body}\n\n</details>`;
   });
 
-  // 2b) :::info / :::warning / :::success / :::danger -> callouts
+  // 4) :::info / :::warning / :::success / :::danger -> callouts
   text = text.replace(/^:::(info|warning|success|danger|note|tip)[ \t]*\n([\s\S]*?)\n:::[ \t]*$/gm, (_, kind, body) => {
     return `<div class="callout callout-${kind}">\n\n${body}\n\n</div>`;
   });
 
-  // 3) Normalise inline LaTeX delimiters and wrap bare LaTeX block lines.
+  // 5) Restore fenced code blocks verbatim.
+  text = text.replace(/@@FENCE_(\d+)@@/g, (_, index) => fences[Number(index)]);
+
+  // 6) Normalise inline LaTeX delimiters and wrap bare LaTeX block lines.
   const lines = text.split('\n');
   const out: string[] = [];
   let inCode = false;

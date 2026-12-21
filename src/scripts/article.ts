@@ -111,6 +111,10 @@ let headingTops: number[] = [];
 let viewH = window.innerHeight;
 let current = '';
 
+function isHeadingHidden(heading: HTMLElement) {
+  return Boolean(heading.closest('details:not([open])'));
+}
+
 function measure() {
   const y = window.scrollY;
   viewH = window.innerHeight;
@@ -119,7 +123,22 @@ function measure() {
     articleTop = r.top + y;
     articleTotal = Math.max(1, r.height - viewH * 0.6);
   }
-  headingTops = headings.map((h) => h.getBoundingClientRect().top + y);
+  headingTops = headings.map((h) => (isHeadingHidden(h) ? Number.NaN : h.getBoundingClientRect().top + y));
+}
+
+function keepTocLinkVisible(next: HTMLElement) {
+  const tocNav = next.closest<HTMLElement>('nav');
+  if (!tocNav || tocNav.scrollHeight <= tocNav.clientHeight) return;
+  const navRect = tocNav.getBoundingClientRect();
+  const nextRect = next.getBoundingClientRect();
+  const linkTop = nextRect.top - navRect.top + tocNav.scrollTop;
+  const viewTop = tocNav.scrollTop;
+  const viewBottom = viewTop + tocNav.clientHeight;
+  const linkBottom = linkTop + nextRect.height;
+  if (linkTop >= viewTop + 20 && linkBottom <= viewBottom - 20) return;
+  const targetTop = Math.max(0, linkTop - tocNav.clientHeight / 2 + next.offsetHeight / 2);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  tocNav.scrollTo({ top: targetTop, behavior: reduced ? 'auto' : 'smooth' });
 }
 
 function updateOnScroll() {
@@ -129,18 +148,38 @@ function updateOnScroll() {
     bar.style.transform = `scaleX(${p})`;
   }
   if (headings.length) {
-    const threshold = y + viewH * 0.3;
-    let id = headings[0]!.id;
-    for (let i = 0; i < headings.length; i++) {
-      if (headingTops[i]! < threshold) id = headings[i]!.id;
+    let id = '';
+    if (y + viewH >= document.documentElement.scrollHeight - 4) {
+      for (let i = headings.length - 1; i >= 0; i--) {
+        if (Number.isFinite(headingTops[i]) && !isHeadingHidden(headings[i]!)) {
+          id = headings[i]!.id;
+          break;
+        }
+      }
     }
-    if (id !== current) {
+    if (!id) {
+      const threshold = y + viewH * 0.3;
+      for (let i = 0; i < headings.length; i++) {
+        if (!Number.isFinite(headingTops[i]) || isHeadingHidden(headings[i]!)) continue;
+        if (headingTops[i]! < threshold) id = headings[i]!.id;
+      }
+    }
+    if (!id) {
+      for (let i = 0; i < headings.length; i++) {
+        if (Number.isFinite(headingTops[i]) && !isHeadingHidden(headings[i]!)) {
+          id = headings[i]!.id;
+          break;
+        }
+      }
+    }
+    if (id && id !== current) {
       const previous = links.get(current);
       previous?.removeAttribute('data-active');
       previous?.removeAttribute('aria-current');
       const next = links.get(id);
       next?.setAttribute('data-active', '');
       next?.setAttribute('aria-current', 'location');
+      if (next) keepTocLinkVisible(next);
       current = id;
     }
   }
@@ -160,6 +199,12 @@ scheduleMeasure();
 addEventListener('scroll', updateOnScroll, { passive: true });
 addEventListener('resize', scheduleMeasure, { passive: true });
 if (document.fonts?.ready) void document.fonts.ready.then(scheduleMeasure);
+if (article) {
+  article.addEventListener('toggle', scheduleMeasure, true);
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(scheduleMeasure).observe(article);
+  }
+}
 
 /* Lazy-load DUAdapt interactive conceptual widgets only when present on the page. */
 if (document.querySelector('[data-duadapt-sim]')) {

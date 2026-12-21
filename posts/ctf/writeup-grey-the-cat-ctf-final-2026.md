@@ -1406,3 +1406,5 @@ print(sec)
 io.sendlineafter(b": ", sec.hex().encode())
 print(io.recvall().decode())
 ```
+
+:::

@@ -130,8 +130,8 @@ const toc = headings.filter((h) => h.depth <= 3);
 
     {
       toc.length > 2 && (
-        <aside class="hidden lg:block" aria-label="On this page">
-          <nav class="glass sticky top-[calc(var(--header-h)+24px)] max-h-[calc(100svh-var(--header-h)-48px)] overflow-y-auto rounded-2xl p-5">
+        <aside class="hidden self-stretch lg:block" aria-label="On this page">
+          <nav class="glass toc-nav sticky top-[calc(var(--header-h)+24px)] max-h-[calc(100svh-var(--header-h)-48px)] overflow-y-auto overscroll-contain rounded-3xl p-5">
             <p class="eyebrow mb-3.5 text-ink">On this page</p>
             <ol class="flex flex-col border-l border-line text-sm" data-toc>
               {toc.map((h) => (
@@ -140,7 +140,7 @@ const toc = headings.filter((h) => h.depth <= 3);
                     href={`#${h.id}`}
                     data-toc-link={h.id}
                     class:list={[
-                      '-ml-px block min-h-9 border-l-2 border-transparent py-2 leading-snug text-dim transition-colors hover:text-ink data-[active]:border-star data-[active]:text-ink',
+                      '-ml-px block min-h-9 rounded-r-lg border-l-2 border-transparent py-2 pr-2.5 leading-snug text-dim transition-colors hover:text-ink data-[active]:border-nebula data-[active]:bg-nebula/[0.08] data-[active]:text-ink',
                       h.depth === 2 ? 'pl-3.5' : 'pl-6 text-[13px]',
                     ]}
                   >

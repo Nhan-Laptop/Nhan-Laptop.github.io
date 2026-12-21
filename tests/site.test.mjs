@@ -28,8 +28,11 @@ const manifest = async () => JSON.parse(await fs.readFile(path.join(postsDir, 'm
 
 // Source-level LaTeX mistakes left as the author wrote them (fixing them is a content edit).
 // learning-MP-LWE.md: `\begin{array}` without a column spec, around line 195.
-// writeup-grey-the-cat-ctf-final-2026.md: a bare `&` inside \text{…} within an aligned block.
-const KNOWN_KATEX_ERRORS = { 'cryptography/learning-MP-LWE.md': 1, 'ctf/writeup-grey-the-cat-ctf-final-2026.md': 1 };
+// writeup-grey-the-cat-ctf-final-2026.md:
+//   1. a bare `&` inside \text{…} within an aligned block;
+//   2. `\begin{array}` with a leading `\ ` column spec (around line 1245), previously
+//      swallowed by the unclosed 8th :::spoiler and now rendered honestly.
+const KNOWN_KATEX_ERRORS = { 'cryptography/learning-MP-LWE.md': 1, 'ctf/writeup-grey-the-cat-ctf-final-2026.md': 2 };
 
 async function publishable() {
   const { drafts = [] } = await manifest();
@@ -182,4 +185,50 @@ test('the homepage has one h1, every chapter, and the galaxy stage', async () =>
   await fs.access(path.join(dist, 'galaxy-poster.webp'));
   await fs.access(path.join(dist, 'galaxy-poster-mobile.webp'));
   await fs.access(path.join(dist, 'og.jpg'));
+});
+
+test('collapsible details and HackMD spoilers stay balanced and never swallow headings', async () => {
+  const pages = (await walk(path.join(dist, 'posts'), '.html')).sort();
+  let articles = 0;
+  const detailsBlock = /<details\b[\s\S]*?<\/details>/g;
+  const stripDetails = (html) => {
+    let prev;
+    let out = html;
+    while (out !== prev) {
+      prev = out;
+      out = out.replace(detailsBlock, '');
+    }
+    return out;
+  };
+  for (const file of pages) {
+    const html = await fs.readFile(file, 'utf8');
+    const article = html.match(/<article\b[^>]*\bid="markdownRoot"[^>]*>([\s\S]*?)<\/article>/);
+    if (!article) continue;
+    articles++;
+    const body = article[1];
+    const page = rel(file, dist);
+    const opens = (body.match(/<details\b/g) || []).length;
+    const closes = (body.match(/<\/details>/g) || []).length;
+    assert.equal(opens, closes, `${page}: unbalanced <details> (${opens} open, ${closes} close)`);
+    for (const summary of body.matchAll(/<summary\b[^>]*>([\s\S]*?)<\/summary>/g)) {
+      assert.ok(!summary[1].includes('```'), `${page}: fence leaked into <summary>: ${summary[1].slice(0, 120)}`);
+    }
+    for (const block of body.matchAll(detailsBlock)) {
+      assert.ok(!/<h2\b/i.test(block[0]), `${page}: <h2> swallowed inside <details>`);
+      assert.ok(!/<h3\b/i.test(block[0]), `${page}: <h3> swallowed inside <details>`);
+    }
+  }
+  assert.ok(articles > 20, `only ${articles} article(s) audited`);
+
+  const writeup = await read('posts/ctf/writeup-grey-the-cat-ctf-final-2026.html');
+  const article = writeup.match(/<article\b[^>]*\bid="markdownRoot"[^>]*>([\s\S]*?)<\/article>/);
+  assert.ok(article, 'writeup article missing');
+  const body = article[1];
+  assert.equal((body.match(/<details\b/g) || []).length, 8, 'expected 8 <details> blocks');
+  assert.equal((body.match(/<\/details>/g) || []).length, 8, 'expected 8 </details> tags');
+  const outside = stripDetails(body);
+  for (const id of ['fun-facts', 'half-bit-wonder', 'random-brainrot']) {
+    assert.match(outside, new RegExp(`<h[1-6]\\b[^>]*\\bid="${id}"`), `heading #${id} must render outside <details>`);
+  }
+  assert.ok(!body.includes(':::spoiler'), 'literal :::spoiler leaked into article HTML');
 });
