@@ -137,3 +137,8 @@ box?.addEventListener('close', () => {
 if (document.querySelector('[data-duadapt-sim]')) {
   void import('./duadapt-sim').then(({ initDuadaptSim }) => initDuadaptSim());
 }
+
+/* DUAdapt explorable observatory visuals: lazy-load only on pages that embed the figures. */
+if (document.querySelector('[data-duadapt-viz]')) {
+  void import('./duadapt-explorable').then(({ initDuadaptExplorable }) => initDuadaptExplorable());
+}

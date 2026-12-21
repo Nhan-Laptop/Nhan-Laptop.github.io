@@ -49,6 +49,94 @@ The anonymity-first design creates a sharp defense challenge. The service cannot
 
 Introduction-flooding attacks abuse this protocol by forcing the onion service to process a flood of introduction requests and establish excessive rendezvous circuits, exhausting service resources.
 
+<figure class="duadapt-viz duadapt-viz--minimal" data-duadapt-viz="tor-rendezvous" role="region" aria-label="Interactive diagram: Tor six-step rendezvous topology and introduction flooding at Step 5">
+  <div class="duadapt-viz-head">
+    <div class="duadapt-viz-meta">
+      <span class="duadapt-viz-fig">Fig. 1</span>
+    </div>
+    <p class="duadapt-viz-title">Tor 6-Step Rendezvous &amp; Introduction Flooding</p>
+    <p class="duadapt-viz-bridge">Trace how an anonymous client meets an onion service across six hops—and why Step 5 becomes the introduction-flooding bottleneck.</p>
+  </div>
+  <div class="duadapt-viz-mount" data-viz-mount>
+    <div class="duadapt-viz-stage duadapt-viz-fallback">
+      <svg class="duadapt-viz-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 292" role="img" aria-label="Star-chart sketch of the Tor rendezvous topology with seven nodes: Client, Guard, Middle, IP, Directory, RP, and Onion Service, highlighting a Step 5 introduction-flood path from IP to Onion Service while an honest path waits.">
+        <defs>
+          <marker id="duadapt-v1-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#bcc4d8"></path>
+          </marker>
+          <marker id="duadapt-v1-arrow-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#ffa6c0"></path>
+          </marker>
+        </defs>
+        <rect x="0.5" y="0.5" width="419" height="291" rx="16" fill="#060913" stroke="rgb(224 232 255 / 0.24)" stroke-width="1"></rect>
+        <g fill="none" stroke="#b0c0ff" stroke-width="1.5" stroke-linecap="round">
+          <path d="M 54 132 C 68 110 84 88 96 74" stroke-opacity="0.5" marker-end="url(#duadapt-v1-arrow)"></path>
+          <path d="M 104 84 C 100 130 100 170 104 192" stroke-opacity="0.5"></path>
+          <path d="M 118 202 C 150 158 180 102 198 78" stroke-opacity="0.5" marker-end="url(#duadapt-v1-arrow)"></path>
+          <path d="M 128 218 C 188 206 262 176 304 150" stroke-opacity="0.3"></path>
+          <path d="M 352 78 C 326 150 280 200 234 212" stroke-opacity="0.3"></path>
+          <path d="M 342 60 C 300 52 252 52 230 58" stroke="#ffd093" stroke-opacity="0.6" marker-end="url(#duadapt-v1-arrow)"></path>
+          <path d="M 352 80 C 346 104 338 122 330 132" stroke="#88f2c8" stroke-opacity="0.75" marker-end="url(#duadapt-v1-arrow)"></path>
+        </g>
+        <path d="M 230 70 C 264 86 304 86 340 74" fill="none" stroke="#ffa6c0" stroke-width="2.2" stroke-dasharray="4 5" stroke-linecap="round" marker-end="url(#duadapt-v1-arrow-rose)"></path>
+        <g fill="#ffa6c0">
+          <circle cx="250" cy="79" r="3.2"></circle>
+          <circle cx="270" cy="83" r="3.2"></circle>
+          <circle cx="290" cy="84" r="3.2"></circle>
+          <circle cx="310" cy="82" r="3.2"></circle>
+          <circle cx="326" cy="78" r="3.2"></circle>
+        </g>
+        <text x="288" y="108" text-anchor="middle" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="600" fill="#ffa6c0">Step 5 flood</text>
+        <g>
+          <circle cx="42" cy="144" r="21" fill="none" stroke="#b0c0ff" stroke-opacity="0.32" stroke-width="1.5"></circle>
+          <circle cx="42" cy="144" r="14" fill="#0c1020" stroke="#b0c0ff" stroke-width="1.6"></circle>
+          <circle cx="42" cy="144" r="4.5" fill="#b0c0ff"></circle>
+        </g>
+        <g>
+          <circle cx="104" cy="62" r="21" fill="none" stroke="#b0c0ff" stroke-opacity="0.32" stroke-width="1.5"></circle>
+          <circle cx="104" cy="62" r="14" fill="#0c1020" stroke="#b0c0ff" stroke-width="1.6"></circle>
+          <circle cx="104" cy="62" r="4.5" fill="#b0c0ff"></circle>
+        </g>
+        <g>
+          <circle cx="104" cy="214" r="21" fill="none" stroke="#b0c0ff" stroke-opacity="0.32" stroke-width="1.5"></circle>
+          <circle cx="104" cy="214" r="14" fill="#0c1020" stroke="#b0c0ff" stroke-width="1.6"></circle>
+          <circle cx="104" cy="214" r="4.5" fill="#b0c0ff"></circle>
+        </g>
+        <g>
+          <circle cx="214" cy="62" r="21" fill="none" stroke="#ffd093" stroke-opacity="0.36" stroke-width="1.5"></circle>
+          <circle cx="214" cy="62" r="14" fill="#0c1020" stroke="#ffd093" stroke-width="1.6"></circle>
+          <circle cx="214" cy="62" r="4.5" fill="#ffd093"></circle>
+        </g>
+        <g>
+          <circle cx="214" cy="214" r="21" fill="none" stroke="#959eb8" stroke-opacity="0.34" stroke-width="1.5"></circle>
+          <circle cx="214" cy="214" r="14" fill="#0c1020" stroke="#959eb8" stroke-width="1.6"></circle>
+          <circle cx="214" cy="214" r="4.5" fill="#959eb8"></circle>
+        </g>
+        <g>
+          <circle cx="318" cy="142" r="21" fill="none" stroke="#88f2c8" stroke-opacity="0.34" stroke-width="1.5"></circle>
+          <circle cx="318" cy="142" r="14" fill="#0c1020" stroke="#88f2c8" stroke-width="1.6"></circle>
+          <circle cx="318" cy="142" r="4.5" fill="#88f2c8"></circle>
+        </g>
+        <g>
+          <circle cx="362" cy="62" r="21" fill="none" stroke="#ffd093" stroke-opacity="0.36" stroke-width="1.5"></circle>
+          <circle cx="362" cy="62" r="14" fill="#0c1020" stroke="#ffd093" stroke-width="1.6"></circle>
+          <circle cx="362" cy="62" r="4.5" fill="#ffd093"></circle>
+        </g>
+        <g font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="500" fill="#f4f6fc" text-anchor="middle">
+          <text x="42" y="188">Client</text>
+          <text x="104" y="34">Guard</text>
+          <text x="104" y="258">Middle</text>
+          <text x="214" y="34">IP</text>
+          <text x="214" y="258">Directory</text>
+          <text x="318" y="186">RP</text>
+          <text x="362" y="34">Onion Service</text>
+        </g>
+        <text x="210" y="282" text-anchor="middle" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="500" fill="#ffa6c0">Step 5: introduce flood → Step 6: rendezvous</text>
+      </svg>
+    </div>
+  </div>
+</figure>
+
 ### Proof-of-Work Client Puzzles
 
 Because traditional DoS mitigation is difficult to apply under anonymity, Tor adopted **Proof-of-Work (PoW)**, also called **client puzzles**. The goal is not to classify clients as legitimate or malicious (which would weaken anonymity), but to make each request cost computational work before it is prioritized. A legitimate client solves a small number of puzzles; an attacker sending thousands of introduction requests must solve thousands of puzzles, reducing the attacker-defender asymmetry.
@@ -63,6 +151,70 @@ The mechanism works in six steps:
 6. **The service adjusts puzzle difficulty dynamically.** A **Difficulty Update Algorithm (DUA)** changes the suggested difficulty according to queue status: congestion raises it, while a nearly empty queue lowers it.
 
 This preserves anonymity: the service never needs the client's IP address, identity, location, or reputation, only evidence of computational work. However, the difficulty update mechanism itself can become an attack surface. The **ONIONFLATION** attack manipulates the service into inflating the suggested difficulty for all clients even when there is no genuine sustained congestion, forcing legitimate clients to solve unnecessarily hard puzzles or time out. The real design problem is therefore not "PoW or no PoW", but how to build a difficulty update algorithm that resists real congestion without allowing artificial difficulty inflation.
+
+<figure class="duadapt-viz duadapt-viz--bench" data-duadapt-viz="pow-queue" role="region" aria-label="Interactive diagram: Proof-of-Work asymmetry between a legitimate client and a flooding attacker, cheap verification gate, and congestion-aware priority queue">
+  <div class="duadapt-viz-head">
+    <div class="duadapt-viz-meta">
+      <span class="duadapt-viz-fig">Fig. 2</span>
+    </div>
+    <p class="duadapt-viz-title">Proof-of-Work Asymmetry &amp; Priority Queue</p>
+    <p class="duadapt-viz-bridge">Every request pays computational work before cheap verification; under congestion, higher puzzle effort rises to the head of the priority queue.</p>
+  </div>
+  <div class="duadapt-viz-mount" data-viz-mount>
+    <div class="duadapt-viz-stage duadapt-viz-fallback">
+      <svg class="duadapt-viz-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 256" role="img" aria-label="Bench sketch showing a legitimate client solving one puzzle and a flooding attacker paying N puzzles, both reaching a cheap verification gate, then entering a six-slot priority queue sorted so higher puzzle effort sits closest to the onion service.">
+        <defs>
+          <marker id="duadapt-v2-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#bcc4d8"></path>
+          </marker>
+        </defs>
+        <rect x="0.5" y="0.5" width="419" height="255" rx="16" fill="#060913" stroke="rgb(224 232 255 / 0.24)" stroke-width="1"></rect>
+        <text x="18" y="34" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="600" fill="#88f2c8">Legitimate Client</text>
+        <rect x="18" y="46" width="86" height="10" rx="5" fill="#88f2c8" fill-opacity="0.85"></rect>
+        <text x="114" y="57" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#bcc4d8">1 puzzle</text>
+        <text x="18" y="94" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="600" fill="#ffa6c0">Flooding Attacker</text>
+        <rect x="18" y="104" width="86" height="42" rx="6" fill="#ffa6c0" fill-opacity="0.16" stroke="#ffa6c0" stroke-opacity="0.5"></rect>
+        <g fill="#ffa6c0" fill-opacity="0.82">
+          <rect x="25" y="111" width="72" height="4" rx="2"></rect>
+          <rect x="25" y="119" width="72" height="4" rx="2"></rect>
+          <rect x="25" y="127" width="72" height="4" rx="2"></rect>
+          <rect x="25" y="135" width="72" height="4" rx="2"></rect>
+        </g>
+        <text x="114" y="131" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#bcc4d8">N puzzles</text>
+        <g fill="none" stroke="#bcc4d8" stroke-width="1.6" stroke-linecap="round" marker-end="url(#duadapt-v2-arrow)">
+          <path d="M 182 54 C 194 56 204 62 212 72"></path>
+          <path d="M 182 122 C 194 120 204 112 212 104"></path>
+          <path d="M 264 118 L 264 158"></path>
+        </g>
+        <rect x="214" y="52" width="100" height="64" rx="14" fill="#0c1020" stroke="#ffd093" stroke-opacity="0.6" stroke-width="1.4"></rect>
+        <text x="264" y="79" text-anchor="middle" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="600" fill="#ffd093">Verify Gate</text>
+        <text x="264" y="101" text-anchor="middle" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#f4f6fc">✓ cheap</text>
+        <text x="18" y="160" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="500" fill="#bcc4d8">Priority Queue</text>
+        <g>
+          <rect x="14" y="176" width="40" height="44" rx="10" fill="#0c1020" stroke="#ffa6c0" stroke-opacity="0.5"></rect>
+          <rect x="58" y="176" width="40" height="44" rx="10" fill="#0c1020" stroke="#ffa6c0" stroke-opacity="0.5"></rect>
+          <rect x="102" y="176" width="40" height="44" rx="10" fill="#0c1020" stroke="#ffa6c0" stroke-opacity="0.5"></rect>
+          <rect x="146" y="176" width="40" height="44" rx="10" fill="#0c1020" stroke="#88f2c8" stroke-opacity="0.55"></rect>
+          <rect x="190" y="176" width="40" height="44" rx="10" fill="#0c1020" stroke="#88f2c8" stroke-opacity="0.55"></rect>
+          <rect x="234" y="176" width="40" height="44" rx="10" fill="#0c1020" stroke="#ffd093" stroke-opacity="0.65"></rect>
+        </g>
+        <g font-family="'JetBrains Mono Variable', ui-monospace, monospace" font-size="16" text-anchor="middle">
+          <text x="34" y="204" fill="#ffa6c0">^</text>
+          <text x="78" y="204" fill="#ffa6c0">^^</text>
+          <text x="122" y="204" fill="#ffa6c0">^</text>
+          <text x="166" y="204" fill="#88f2c8">^^</text>
+          <text x="210" y="204" fill="#88f2c8">^^^</text>
+          <text x="254" y="204" fill="#ffd093">^^^</text>
+        </g>
+        <path d="M 278 198 L 310 198" fill="none" stroke="#bcc4d8" stroke-width="1.6" stroke-linecap="round" marker-end="url(#duadapt-v2-arrow)"></path>
+        <rect x="316" y="176" width="88" height="44" rx="10" fill="#12172c" stroke="#88f2c8" stroke-opacity="0.55"></rect>
+        <text x="360" y="194" text-anchor="middle" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="500" fill="#f4f6fc">Onion</text>
+        <text x="360" y="212" text-anchor="middle" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="500" fill="#f4f6fc">Service</text>
+        <text x="210" y="244" text-anchor="middle" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#bcc4d8">Higher puzzle effort → higher priority under congestion</text>
+      </svg>
+    </div>
+  </div>
+</figure>
 
 ### The Current Difficulty Update Algorithm (DUA)
 
@@ -127,6 +279,62 @@ After difficulty has been inflated, the attacker sends high-difficulty requests 
 
 Once the suggested difficulty has been inflated, the attacker keeps it high cheaply by sending only a small number of zero-difficulty requests. The current DUA may maintain the difficulty whenever the queue is not almost empty, without considering whether the remaining requests carry meaningful difficulty. The inflated difficulty is therefore sustained at very low computational cost.
 
+<figure class="duadapt-viz duadapt-viz--centerpiece" data-duadapt-viz="onionflation" role="region" aria-label="Interactive centerpiece diagram: four ONIONFLATION attack strategies that exploit legacy DUA symptoms to inflate suggested puzzle difficulty">
+  <div class="duadapt-viz-head">
+    <div class="duadapt-viz-meta">
+      <span class="duadapt-viz-fig">Fig. 3</span>
+      <span class="duadapt-viz-disclaimer">Conceptual / Illustrative Simulation (not experimental paper data)</span>
+    </div>
+    <p class="duadapt-viz-title">ONIONFLATION — 4 Symptom-Exploiting Attack Strategies</p>
+    <p class="duadapt-viz-bridge">Explore how crafted request timing and queue symptoms artificially inflate suggested difficulty D_sug[n] in the legacy DUA.</p>
+  </div>
+  <div class="duadapt-viz-mount" data-viz-mount>
+    <div class="duadapt-viz-stage duadapt-viz-fallback">
+      <svg class="duadapt-viz-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 252" role="img" aria-label="Centerpiece sketch of four ONIONFLATION strategies: End-rush bursts at round end, Temporary-turmoil queue trimming that inflates the difficulty sum, Choking with high-difficulty half-open circuits, and Maintenance with cheap probes keeping difficulty high.">
+        <rect x="0.5" y="0.5" width="419" height="251" rx="16" fill="#060913" stroke="rgb(224 232 255 / 0.24)" stroke-width="1"></rect>
+        <rect x="12" y="16" width="193" height="108" rx="14" fill="#0c1020" stroke="rgb(224 232 255 / 0.24)"></rect>
+        <text x="24" y="42" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="600" fill="#ffa6c0">1. End-rush</text>
+        <line x1="24" y1="76" x2="190" y2="76" stroke="rgb(224 232 255 / 0.24)" stroke-width="1.5" stroke-linecap="round"></line>
+        <line x1="174" y1="58" x2="174" y2="88" stroke="#ffa6c0" stroke-width="2" stroke-linecap="round"></line>
+        <g fill="#ffa6c0">
+          <circle cx="146" cy="76" r="3.5"></circle>
+          <circle cx="156" cy="76" r="3.5"></circle>
+          <circle cx="166" cy="76" r="3.5"></circle>
+        </g>
+        <text x="24" y="109" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#bcc4d8">burst at round end</text>
+        <rect x="215" y="16" width="193" height="108" rx="14" fill="#0c1020" stroke="rgb(224 232 255 / 0.24)"></rect>
+        <text x="227" y="42" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="600" fill="#ffa6c0">2. Temporary-turmoil</text>
+        <g fill="#ffa6c0" fill-opacity="0.75">
+          <rect x="227" y="62" width="26" height="20" rx="5"></rect>
+          <rect x="258" y="62" width="26" height="20" rx="5"></rect>
+          <rect x="289" y="62" width="26" height="20" rx="5"></rect>
+        </g>
+        <rect x="320" y="62" width="26" height="20" rx="5" fill="none" stroke="#bcc4d8" stroke-dasharray="4 4"></rect>
+        <rect x="351" y="62" width="26" height="20" rx="5" fill="none" stroke="#bcc4d8" stroke-dasharray="4 4"></rect>
+        <line x1="344" y1="54" x2="392" y2="92" stroke="#ffa6c0" stroke-width="2" stroke-linecap="round"></line>
+        <text x="227" y="109" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#bcc4d8">trim inflates ΣD</text>
+        <rect x="12" y="134" width="193" height="108" rx="14" fill="#0c1020" stroke="rgb(224 232 255 / 0.24)"></rect>
+        <text x="24" y="160" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="600" fill="#ffa6c0">3. Choking</text>
+        <rect x="24" y="174" width="64" height="10" rx="5" fill="#88f2c8" fill-opacity="0.55" stroke="#88f2c8" stroke-opacity="0.7"></rect>
+        <rect x="94" y="174" width="64" height="10" rx="5" fill="none" stroke="#ffa6c0" stroke-dasharray="4 4"></rect>
+        <line x1="24" y1="194" x2="150" y2="194" stroke="rgb(224 232 255 / 0.18)" stroke-width="1.5" stroke-dasharray="3 5"></line>
+        <text x="24" y="227" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#bcc4d8">half-open circuits</text>
+        <rect x="215" y="134" width="193" height="108" rx="14" fill="#0c1020" stroke="rgb(224 232 255 / 0.24)"></rect>
+        <text x="227" y="160" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="600" fill="#ffa6c0">4. Maintenance</text>
+        <line x1="227" y1="178" x2="392" y2="178" stroke="#ffa6c0" stroke-width="2" stroke-linecap="round"></line>
+        <g fill="#bcc4d8">
+          <circle cx="240" cy="194" r="3.2"></circle>
+          <circle cx="270" cy="194" r="3.2"></circle>
+          <circle cx="300" cy="194" r="3.2"></circle>
+          <circle cx="330" cy="194" r="3.2"></circle>
+          <circle cx="360" cy="194" r="3.2"></circle>
+        </g>
+        <text x="227" y="227" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#bcc4d8">probes keep D high</text>
+      </svg>
+    </div>
+  </div>
+</figure>
+
 ### The Rate-Based DUA
 
 The revised DUA changes how the onion service updates suggested difficulty. Instead of reacting to small queue symptoms such as a nearly full queue or a few waiting requests, it looks at the overall dequeue rate: **how many requests did the service actually handle during this round?**
@@ -189,6 +397,54 @@ Rate-based DUA removes many symptom-triggered manipulations, but it still depend
 
 Because traffic conditions change over time, no single static $\delta$ simultaneously suppresses inflation bursts and responds promptly to genuine sustained congestion. This motivates adapting $\delta$ dynamically from the service's own telemetry.
 
+<figure class="duadapt-viz duadapt-viz--bench" data-duadapt-viz="delta-tradeoff" role="region" aria-label="Interactive bench diagram: fixed sensitivity delta trade-off shown on simultaneous Crafted Burst and Genuine Flood response strips">
+  <div class="duadapt-viz-head">
+    <div class="duadapt-viz-meta">
+      <span class="duadapt-viz-fig">Fig. 4</span>
+      <span class="duadapt-viz-disclaimer">Conceptual / Illustrative Simulation (not experimental paper data)</span>
+    </div>
+    <p class="duadapt-viz-title">Rate-Based DUA — Fixed Sensitivity (δ) Trade-Off</p>
+    <p class="duadapt-viz-bridge">Drag a single fixed δ and watch the seesaw: damping crafted bursts slows the response to genuine floods.</p>
+  </div>
+  <div class="duadapt-viz-mount" data-viz-mount>
+    <div class="duadapt-viz-stage duadapt-viz-fallback">
+      <svg class="duadapt-viz-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 258" role="img" aria-label="Bench sketch of the fixed sensitivity delta trade-off with two side-by-side panels: Crafted Burst, where low delta amplifies inflation and high delta damps the burst, and Genuine Flood, where low delta responds promptly and high delta responds sluggishly.">
+        <rect x="0.5" y="0.5" width="419" height="257" rx="16" fill="#060913" stroke="rgb(224 232 255 / 0.24)" stroke-width="1"></rect>
+        <rect x="10" y="14" width="196" height="184" rx="14" fill="#0c1020" stroke="rgb(224 232 255 / 0.24)"></rect>
+        <text x="20" y="37" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="600" fill="#ffa6c0">Crafted Burst</text>
+        <rect x="48" y="50" width="146" height="72" rx="8" fill="#060913" stroke="rgb(224 232 255 / 0.16)"></rect>
+        <g font-family="'JetBrains Mono Variable', ui-monospace, monospace" font-size="16" fill="#959eb8" text-anchor="end">
+          <text x="44" y="63">High</text>
+          <text x="44" y="115">Low</text>
+        </g>
+        <rect x="104" y="56" width="44" height="60" rx="4" fill="#ffa6c0" fill-opacity="0.1"></rect>
+        <path d="M 54 112 C 76 112 88 111 98 108 C 108 104 112 62 124 60 C 136 62 140 104 150 108 C 162 112 176 112 188 112" fill="none" stroke="#ffa6c0" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round"></path>
+        <path d="M 54 114 C 76 114 90 112 102 105 C 112 98 118 92 126 92 C 134 92 142 104 152 110 C 164 114 176 114 188 114" fill="none" stroke="#88f2c8" stroke-width="2.2" stroke-linecap="round"></path>
+        <rect x="20" y="130" width="176" height="26" rx="13" fill="#ffa6c0" fill-opacity="0.1" stroke="#ffa6c0" stroke-opacity="0.45"></rect>
+        <text x="108" y="148" text-anchor="middle" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#ffa6c0">low δ: amplified</text>
+        <rect x="20" y="162" width="176" height="26" rx="13" fill="#88f2c8" fill-opacity="0.1" stroke="#88f2c8" stroke-opacity="0.45"></rect>
+        <text x="108" y="180" text-anchor="middle" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#88f2c8">high δ: damped</text>
+        <rect x="214" y="14" width="196" height="184" rx="14" fill="#0c1020" stroke="rgb(224 232 255 / 0.24)"></rect>
+        <text x="224" y="37" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="600" fill="#88f2c8">Genuine Flood</text>
+        <rect x="252" y="50" width="146" height="72" rx="8" fill="#060913" stroke="rgb(224 232 255 / 0.16)"></rect>
+        <g font-family="'JetBrains Mono Variable', ui-monospace, monospace" font-size="16" fill="#959eb8" text-anchor="end">
+          <text x="248" y="63">High</text>
+          <text x="248" y="115">Low</text>
+        </g>
+        <rect x="274" y="58" width="116" height="52" rx="6" fill="#ffd093" fill-opacity="0.12" stroke="#ffd093" stroke-opacity="0.35"></rect>
+        <path d="M 258 114 C 272 114 280 110 286 82 C 290 66 300 60 318 60 C 342 60 370 62 390 62" fill="none" stroke="#88f2c8" stroke-width="2.2" stroke-linecap="round"></path>
+        <path d="M 258 116 C 280 116 300 115 316 111 C 332 107 338 92 352 84 C 364 78 378 78 390 78" fill="none" stroke="#ffa6c0" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round"></path>
+        <rect x="224" y="130" width="176" height="26" rx="13" fill="#88f2c8" fill-opacity="0.1" stroke="#88f2c8" stroke-opacity="0.45"></rect>
+        <text x="312" y="148" text-anchor="middle" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#88f2c8">low δ: prompt</text>
+        <rect x="224" y="162" width="176" height="26" rx="13" fill="#ffa6c0" fill-opacity="0.1" stroke="#ffa6c0" stroke-opacity="0.45"></rect>
+        <text x="312" y="180" text-anchor="middle" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#ffa6c0">high δ: sluggish</text>
+        <text x="210" y="222" text-anchor="middle" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="600" fill="#ffd093">Low δ ↔ Default δ = 1 ↔ High δ</text>
+        <text x="210" y="246" text-anchor="middle" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#bcc4d8">One fixed δ: damp bursts or answer floods</text>
+      </svg>
+    </div>
+  </div>
+</figure>
+
 ## Part 2 — Conceptual Approach: Telemetry-Driven Adaptation with RL (PPO)
 
 DUAdapt keeps the rate-based DUA as the underlying actuator and asks a sequential decision-making question: **can the sensitivity parameter $\delta$ be adapted round by round from internal service telemetry instead of being fixed in advance?** This section describes the idea at a conceptual level only. Implementation specifics, reward formulation, and evaluation are intentionally omitted until publication.
@@ -222,35 +478,79 @@ Each round, the policy selects an adjustment to the sensitivity parameter $\delt
 
 The diagram below summarizes the closed loop at a conceptual level: telemetry drives a PPO policy, the policy modulates $\delta$, the rate-based DUA translates $\delta$ and handled-request statistics into a new suggested difficulty, and the onion service's next-round behavior produces fresh telemetry.
 
-<figure class="duadapt-loop-figure">
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 260" role="img" aria-label="Conceptual closed control loop: anonymity-preserving service telemetry feeds a PPO policy agent, which selects puzzle sensitivity delta, which drives the rate-based difficulty update algorithm, which updates the onion service and produces the next round of telemetry." style="display:block;width:100%;height:auto;max-width:100%">
-  <defs>
-    <marker id="duadapt-loop-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#bcc4d8"></path>
-    </marker>
-  </defs>
-  <rect x="14" y="49" width="190" height="54" rx="14" fill="#12172c" stroke="#b0c0ff" stroke-opacity="0.55" stroke-width="1.5"></rect>
-  <rect x="265" y="49" width="190" height="54" rx="14" fill="#12172c" stroke="#88f2c8" stroke-opacity="0.55" stroke-width="1.5"></rect>
-  <rect x="516" y="49" width="190" height="54" rx="14" fill="#12172c" stroke="#ffd093" stroke-opacity="0.55" stroke-width="1.5"></rect>
-  <rect x="516" y="163" width="190" height="54" rx="14" fill="#12172c" stroke="#b0c0ff" stroke-opacity="0.55" stroke-width="1.5"></rect>
-  <rect x="14" y="163" width="190" height="54" rx="14" fill="#12172c" stroke="#ffd093" stroke-opacity="0.55" stroke-width="1.5"></rect>
-  <g font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-weight="600" font-size="20" text-anchor="middle" fill="#f4f6fc">
-    <text x="109" y="82">Service Telemetry</text>
-    <text x="360" y="82">PPO Policy</text>
-    <text x="611" y="82">Sensitivity δ</text>
-    <text x="611" y="196">Rate-Based DUA</text>
-    <text x="109" y="196">Onion Service</text>
-  </g>
-  <text x="360" y="140" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" text-anchor="middle" fill="#bcc4d8">per-round feedback loop</text>
-  <g fill="none" stroke="#bcc4d8" stroke-width="2" stroke-linecap="round" marker-end="url(#duadapt-loop-arrow)">
-    <path d="M 212 76 L 259 76"></path>
-    <path d="M 463 76 L 510 76"></path>
-    <path d="M 611 111 L 611 154"></path>
-    <path d="M 508 190 L 214 190"></path>
-    <path d="M 109 155 L 109 112"></path>
-  </g>
-</svg>
-<figcaption>Conceptual service-telemetry and PPO feedback loop. Illustrative only, not experimental paper data.</figcaption>
+<figure class="duadapt-viz duadapt-viz--minimal" data-duadapt-viz="ppo-loop" role="region" aria-label="Interactive star-chart diagram: conceptual service telemetry and PPO feedback loop cycling through Service Telemetry, PPO Policy, Sensitivity delta, Rate-Based DUA, and Onion Service">
+  <div class="duadapt-viz-head">
+    <div class="duadapt-viz-meta">
+      <span class="duadapt-viz-fig">Fig. 5</span>
+      <span class="duadapt-viz-disclaimer">Conceptual / Illustrative Simulation (not experimental paper data)</span>
+    </div>
+    <p class="duadapt-viz-title">Conceptual Service-Telemetry &amp; PPO Feedback Loop</p>
+    <p class="duadapt-viz-bridge">Aggregate, anonymity-preserving telemetry continuously guides PPO sensitivity adjustments without exposing client identities.</p>
+  </div>
+  <div class="duadapt-viz-mount" data-viz-mount>
+    <div class="duadapt-viz-stage duadapt-viz-fallback">
+      <svg class="duadapt-viz-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 256" role="img" aria-label="Star-chart sketch of a five-node feedback cycle: Service Telemetry feeds PPO Policy, which sets Sensitivity delta, which drives Rate-Based DUA, which updates Onion Service, which produces the next round of Service Telemetry.">
+        <defs>
+          <marker id="duadapt-v5-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#bcc4d8"></path>
+          </marker>
+        </defs>
+        <rect x="0.5" y="0.5" width="419" height="255" rx="16" fill="#060913" stroke="rgb(224 232 255 / 0.24)" stroke-width="1"></rect>
+        <g fill="none" stroke="#bcc4d8" stroke-width="1.6" stroke-linecap="round" marker-end="url(#duadapt-v5-arrow)">
+          <path d="M 106 66 C 152 42 228 42 270 64"></path>
+          <path d="M 306 84 C 332 96 348 112 358 126"></path>
+          <path d="M 358 156 C 344 172 322 184 304 189"></path>
+          <path d="M 268 190 C 220 166 142 166 104 178"></path>
+          <path d="M 70 176 C 42 150 44 106 74 86"></path>
+        </g>
+        <g>
+          <circle cx="188" cy="46" r="4" fill="#ffd093"></circle>
+          <circle cx="200" cy="49" r="2.5" fill="#ffd093" opacity="0.55"></circle>
+          <circle cx="334" cy="96" r="4" fill="#88f2c8"></circle>
+          <circle cx="338" cy="108" r="2.5" fill="#88f2c8" opacity="0.55"></circle>
+          <circle cx="336" cy="170" r="4" fill="#88f2c8"></circle>
+          <circle cx="326" cy="180" r="2.5" fill="#88f2c8" opacity="0.55"></circle>
+          <circle cx="190" cy="169" r="4" fill="#ffa6c0"></circle>
+          <circle cx="178" cy="165" r="2.5" fill="#ffa6c0" opacity="0.55"></circle>
+          <circle cx="52" cy="128" r="4" fill="#ffd093"></circle>
+          <circle cx="49" cy="140" r="2.5" fill="#ffd093" opacity="0.55"></circle>
+        </g>
+        <g>
+          <circle cx="88" cy="76" r="21" fill="none" stroke="#b0c0ff" stroke-opacity="0.34" stroke-width="1.5"></circle>
+          <circle cx="88" cy="76" r="14" fill="#0c1020" stroke="#b0c0ff" stroke-width="1.6"></circle>
+          <circle cx="88" cy="76" r="4.5" fill="#b0c0ff"></circle>
+        </g>
+        <g>
+          <circle cx="288" cy="76" r="21" fill="none" stroke="#88f2c8" stroke-opacity="0.34" stroke-width="1.5"></circle>
+          <circle cx="288" cy="76" r="14" fill="#0c1020" stroke="#88f2c8" stroke-width="1.6"></circle>
+          <circle cx="288" cy="76" r="4.5" fill="#88f2c8"></circle>
+        </g>
+        <g>
+          <circle cx="368" cy="142" r="21" fill="none" stroke="#ffd093" stroke-opacity="0.34" stroke-width="1.5"></circle>
+          <circle cx="368" cy="142" r="14" fill="#0c1020" stroke="#ffd093" stroke-width="1.6"></circle>
+          <circle cx="368" cy="142" r="4.5" fill="#ffd093"></circle>
+        </g>
+        <g>
+          <circle cx="288" cy="194" r="21" fill="none" stroke="#88f2c8" stroke-opacity="0.34" stroke-width="1.5"></circle>
+          <circle cx="288" cy="194" r="14" fill="#0c1020" stroke="#88f2c8" stroke-width="1.6"></circle>
+          <circle cx="288" cy="194" r="4.5" fill="#88f2c8"></circle>
+        </g>
+        <g>
+          <circle cx="86" cy="184" r="21" fill="none" stroke="#b0c0ff" stroke-opacity="0.34" stroke-width="1.5"></circle>
+          <circle cx="86" cy="184" r="14" fill="#0c1020" stroke="#b0c0ff" stroke-width="1.6"></circle>
+          <circle cx="86" cy="184" r="4.5" fill="#b0c0ff"></circle>
+        </g>
+        <g font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="500" fill="#f4f6fc" text-anchor="middle">
+          <text x="88" y="26">Service Telemetry</text>
+          <text x="288" y="26">PPO Policy</text>
+          <text x="362" y="178">Sensitivity δ</text>
+          <text x="288" y="234">Rate-Based DUA</text>
+          <text x="86" y="224">Onion Service</text>
+        </g>
+        <text x="215" y="128" text-anchor="middle" font-family="'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#959eb8">per-round feedback</text>
+      </svg>
+    </div>
+  </div>
 </figure>
 
 ### Interactive Conceptual Simulation

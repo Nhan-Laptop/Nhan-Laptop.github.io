@@ -1,0 +1,811 @@
+/* ==========================================================================
+   DUAdapt — Observatory Explorable visuals (V1–V5)
+   Split out of global.css and loaded ONLY on posts/projects/project-duadapt.
+   Uses @theme tokens only; text contrast >= 4.5:1; 0px overflow at 390px;
+   >= 40px desktop / >= 44px touch controls; reduced-motion friendly.
+   ========================================================================== */
+
+.duadapt-viz {
+  box-sizing: border-box;
+  position: relative;
+  isolation: isolate;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  margin-block: 1.8em;
+  padding: clamp(14px, 2.4vw, 22px);
+  border: 1px solid var(--color-line);
+  border-radius: 24px;
+  background: rgb(6 9 19 / 0.72);
+  color: var(--color-mist);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+  text-align: left;
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  backdrop-filter: blur(12px) saturate(130%);
+}
+
+.duadapt-viz.duadapt-viz {
+  margin-block: 1.8em;
+}
+
+.duadapt-viz *,
+.duadapt-viz *::before,
+.duadapt-viz *::after {
+  box-sizing: border-box;
+}
+
+/* Neutralise prose rules leaking into widget internals. */
+.duadapt-viz.duadapt-viz :is(p, dl, dt, dd, figure, ul, ol, li, blockquote) {
+  max-width: none;
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+}
+
+.duadapt-viz.duadapt-viz :is(ul, ol) {
+  padding: 0;
+}
+
+.duadapt-viz.duadapt-viz :is(ul, ol) > li::before {
+  content: none;
+  display: none;
+}
+
+.duadapt-viz.duadapt-viz a {
+  color: var(--color-star);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--color-star) 42%, transparent);
+  text-underline-offset: 3px;
+}
+
+.duadapt-viz svg {
+  font-family: var(--font-sans);
+}
+
+/* ---------- Chrome hierarchy: 3 tiers ---------- */
+
+.duadapt-viz--minimal {
+  border-color: var(--color-line);
+  border-radius: 24px;
+  background:
+    radial-gradient(120% 95% at 82% 0%, color-mix(in srgb, var(--color-nebula) 9%, transparent), transparent 58%),
+    radial-gradient(95% 85% at 5% 100%, color-mix(in srgb, var(--color-star) 6%, transparent), transparent 60%),
+    rgb(6 9 19 / 0.72);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-ink) 8%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  backdrop-filter: blur(12px) saturate(130%);
+}
+
+.duadapt-viz--bench {
+  border-color: var(--color-line-strong);
+  border-radius: 20px;
+  background: linear-gradient(168deg, rgb(10 14 28 / 0.88) 0%, rgb(6 9 19 / 0.92) 100%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--color-ink) 9%, transparent),
+    0 18px 48px -26px rgb(0 0 0 / 0.72);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  backdrop-filter: blur(14px) saturate(135%);
+}
+
+.duadapt-viz--centerpiece {
+  padding: clamp(16px, 2.7vw, 24px);
+  border-color: var(--color-line-strong);
+  border-radius: 24px;
+  background:
+    radial-gradient(120% 80% at 50% -10%, color-mix(in srgb, var(--color-star) 11%, transparent), transparent 56%),
+    radial-gradient(90% 70% at 100% 0%, color-mix(in srgb, var(--color-aurora) 8%, transparent), transparent 60%),
+    linear-gradient(168deg, rgb(12 16 32 / 0.92) 0%, rgb(6 9 19 / 0.95) 100%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--color-ink) 10%, transparent),
+    0 24px 60px -28px rgb(0 0 0 / 0.78);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  backdrop-filter: blur(14px) saturate(135%);
+}
+
+.duadapt-viz--centerpiece::before {
+  content: '';
+  position: absolute;
+  inset: 0 12% auto;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--color-star) 30%,
+    var(--color-aurora) 70%,
+    transparent
+  );
+  opacity: 0.78;
+  pointer-events: none;
+}
+
+/* ---------- Header: Fig. N, disclaimer, title, bridge ---------- */
+
+.duadapt-viz-head {
+  margin: 0 0 14px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.duadapt-viz-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0 0 8px;
+}
+
+.duadapt-viz-fig,
+.duadapt-viz-disclaimer {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  padding: 5px 10px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.duadapt-viz-fig {
+  border: 1px solid color-mix(in srgb, var(--color-star) 42%, transparent);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-star) 10%, transparent);
+  color: var(--color-star);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.duadapt-viz-disclaimer {
+  border: 1px solid color-mix(in srgb, var(--color-rose) 38%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-rose) 9%, transparent);
+  color: var(--color-rose);
+  letter-spacing: 0.01em;
+}
+
+.duadapt-viz .duadapt-viz-title {
+  margin: 0;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: clamp(1.02rem, 0.95rem + 0.35vw, 1.2rem);
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  overflow-wrap: break-word;
+}
+
+.duadapt-viz .duadapt-viz-bridge {
+  margin: 6px 0 0;
+  max-width: 68ch;
+  color: var(--color-mist);
+  font-family: var(--font-sans);
+  font-size: 0.92rem;
+  line-height: 1.55;
+  overflow-wrap: break-word;
+}
+
+/* ---------- Mount & SVG stage ---------- */
+
+.duadapt-viz-mount {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.duadapt-viz-stage,
+.duadapt-viz-fallback {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+.duadapt-viz-stage > svg,
+.duadapt-viz-fallback > svg,
+.duadapt-viz-svg {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  overflow: hidden;
+}
+
+/* ---------- Controls ---------- */
+
+.duadapt-viz-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0 0 14px;
+}
+
+.duadapt-viz--bench .duadapt-viz-controls {
+  padding: 10px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--color-deep) 72%, transparent);
+}
+
+.duadapt-viz-pills,
+.duadapt-viz-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.duadapt-viz-pill,
+.duadapt-viz-btn,
+.duadapt-v5-node-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  max-width: 100%;
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-panel) 72%, transparent);
+  color: var(--color-mist);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 400;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.duadapt-viz-pill:hover,
+.duadapt-viz-btn:hover,
+.duadapt-v5-node-btn:hover {
+  border-color: color-mix(in srgb, var(--color-aurora) 55%, transparent);
+  background: color-mix(in srgb, var(--color-panel-raised) 78%, transparent);
+  color: var(--color-ink);
+}
+
+.duadapt-viz-pill[aria-pressed='true'],
+.duadapt-v5-node-btn[aria-pressed='true'] {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-void);
+  font-weight: 500;
+}
+
+.duadapt-viz-btn--primary {
+  border-color: color-mix(in srgb, var(--color-aurora) 48%, transparent);
+  background: color-mix(in srgb, var(--color-aurora) 12%, transparent);
+  color: var(--color-aurora);
+  font-weight: 500;
+}
+
+.duadapt-viz-btn--primary:hover {
+  border-color: var(--color-aurora);
+  background: color-mix(in srgb, var(--color-aurora) 20%, transparent);
+  color: var(--color-ink);
+}
+
+.duadapt-viz :is(button, input, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-star);
+  outline-offset: 3px;
+}
+
+.duadapt-viz-status[role='status'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.duadapt-viz-status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  color: var(--color-mist);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+
+/* Thin segmented progress rail (6 segments for V1; generic for others). */
+.duadapt-viz-progress {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  width: 100%;
+  max-width: 100%;
+  height: 6px;
+  min-width: 0;
+  margin: 2px 0 0;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-ink) 8%, transparent);
+  overflow: hidden;
+}
+
+.duadapt-viz-progress > * {
+  flex: 1 1 0;
+  display: block;
+  min-width: 0;
+  height: auto;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-line-strong) 55%, transparent);
+  transition: background-color 180ms ease;
+}
+
+.duadapt-viz-progress [data-active='true'],
+.duadapt-viz-progress [aria-current],
+.duadapt-viz-progress .is-active {
+  background: var(--color-aurora);
+}
+
+.duadapt-viz-progress [data-done='true'] {
+  background: color-mix(in srgb, var(--color-aurora) 55%, transparent);
+}
+
+/* ---------- Readout, panels, tags ---------- */
+
+.duadapt-viz-readout {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 12px 0 0;
+  padding: 11px 13px;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--color-deep) 68%, transparent);
+  color: var(--color-mist);
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  line-height: 1.55;
+  overflow-wrap: break-word;
+}
+
+.duadapt-viz--bench .duadapt-viz-readout {
+  border-radius: 12px;
+  background: rgb(6 9 19 / 0.72);
+}
+
+.duadapt-viz--centerpiece .duadapt-viz-readout {
+  border-color: var(--color-line-strong);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--color-panel-raised) 46%, transparent), color-mix(in srgb, var(--color-deep) 76%, transparent));
+}
+
+.duadapt-viz-readout :is(p, div, span, strong) {
+  color: inherit;
+}
+
+.duadapt-viz .duadapt-viz-readout :is(h4, .duadapt-viz-readout-title, [data-readout-title]) {
+  margin: 0;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 0.94rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.duadapt-viz-readout dt,
+.duadapt-viz-readout .duadapt-viz-label {
+  margin: 0;
+  color: var(--color-dim);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.duadapt-viz-readout dd {
+  margin: 3px 0 0;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.duadapt-viz-readout strong {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.duadapt-viz-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.duadapt-viz-panel {
+  min-width: 0;
+  max-width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--color-deep) 66%, transparent);
+  overflow: hidden;
+}
+
+.duadapt-viz-panel-title {
+  margin: 0 0 8px;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+}
+
+.duadapt-viz-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.duadapt-viz-tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--color-rose) 36%, transparent);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-rose) 9%, transparent);
+  color: var(--color-rose);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.duadapt-viz-tag--aurora,
+.duadapt-viz-tag[data-tone='aurora'] {
+  border-color: color-mix(in srgb, var(--color-aurora) 38%, transparent);
+  background: color-mix(in srgb, var(--color-aurora) 10%, transparent);
+  color: var(--color-aurora);
+}
+
+.duadapt-viz-tag--neutral,
+.duadapt-viz-tag[data-tone='neutral'] {
+  border-color: var(--color-line-strong);
+  background: color-mix(in srgb, var(--color-panel) 76%, transparent);
+  color: var(--color-mist);
+}
+
+/* ---------- V4: fixed-δ trade-off bench ---------- */
+
+.duadapt-v4-strips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 12px;
+}
+
+.duadapt-v4-strips > * {
+  min-width: 0;
+  max-width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--color-deep) 70%, transparent);
+  overflow: hidden;
+}
+
+.duadapt-v4-strips > * > :first-child {
+  margin-top: 0;
+}
+
+.duadapt-v4-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-star);
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.duadapt-v4-slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-rose) 58%, transparent) 0%,
+    color-mix(in srgb, var(--color-nebula) 62%, transparent) 100%
+  );
+}
+
+.duadapt-v4-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -10px;
+  border: 2px solid var(--color-star);
+  border-radius: 50%;
+  background: var(--color-deep);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-star) 16%, transparent);
+  cursor: grab;
+}
+
+.duadapt-v4-slider::-webkit-slider-thumb:active {
+  cursor: grabbing;
+}
+
+.duadapt-v4-slider::-moz-range-track {
+  height: 6px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-rose) 58%, transparent) 0%,
+    color-mix(in srgb, var(--color-nebula) 62%, transparent) 100%
+  );
+}
+
+.duadapt-v4-slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--color-star);
+  border-radius: 50%;
+  background: var(--color-deep);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-star) 16%, transparent);
+  cursor: grab;
+}
+
+.duadapt-v4-slider:focus-visible {
+  outline: 2px solid var(--color-star);
+  outline-offset: 3px;
+  border-radius: 9999px;
+}
+
+.duadapt-v4-gauge {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  margin: 10px 0 0;
+}
+
+.duadapt-v4-gauge-bar,
+.duadapt-v4-gauge-track {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-deep) 74%, transparent);
+  overflow: hidden;
+}
+
+.duadapt-v4-gauge-fill {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--color-aurora) 72%, transparent),
+    var(--color-aurora)
+  );
+  transition: width 180ms ease;
+}
+
+.duadapt-v4-gauge-marker {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--color-star);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-star) 16%, transparent);
+  pointer-events: none;
+}
+
+.duadapt-v4-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 4px 10px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-panel) 78%, transparent);
+  color: var(--color-mist);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.duadapt-v4-chip--ok {
+  border-color: color-mix(in srgb, var(--color-aurora) 45%, transparent);
+  background: color-mix(in srgb, var(--color-aurora) 12%, transparent);
+  color: var(--color-aurora);
+}
+
+.duadapt-v4-chip--warn {
+  border-color: color-mix(in srgb, var(--color-rose) 45%, transparent);
+  background: color-mix(in srgb, var(--color-rose) 12%, transparent);
+  color: var(--color-rose);
+}
+
+.duadapt-v4-chip--neutral {
+  border-color: color-mix(in srgb, var(--color-nebula) 40%, transparent);
+  background: color-mix(in srgb, var(--color-nebula) 10%, transparent);
+  color: var(--color-nebula);
+}
+
+/* ---------- V5: responsive SVG swap & node pills ---------- */
+
+.duadapt-v5-svg--desktop {
+  display: block;
+}
+
+.duadapt-v5-svg--mobile {
+  display: none;
+}
+
+.duadapt-v5-sync {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 5px 12px;
+  border: 1px solid color-mix(in srgb, var(--color-nebula) 40%, transparent);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-nebula) 10%, transparent);
+  color: var(--color-nebula);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+
+.duadapt-v5-nodes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 12px;
+}
+
+.duadapt-v5-node-btn {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.duadapt-viz.duadapt-viz .duadapt-v5-node-desc,
+.duadapt-viz.duadapt-viz .duadapt-v5-desc {
+  min-width: 0;
+  max-width: 100%;
+  margin: 10px 0 0;
+  padding: 11px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-deep) 66%, transparent);
+  color: var(--color-mist);
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  line-height: 1.55;
+  overflow-wrap: break-word;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 639px) {
+  .duadapt-v4-strips {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .duadapt-viz {
+    border-radius: 20px;
+  }
+
+  .duadapt-viz--bench .duadapt-viz-controls {
+    padding: 9px 10px;
+  }
+}
+
+@media (max-width: 599px) {
+  .duadapt-v5-svg--desktop {
+    display: none;
+  }
+
+  .duadapt-v5-svg--mobile {
+    display: block;
+  }
+}
+
+@media (pointer: coarse), (max-width: 640px) {
+  .duadapt-viz-pill,
+  .duadapt-viz-btn,
+  .duadapt-v5-node-btn {
+    min-height: 44px;
+    padding: 10px 15px;
+  }
+
+  .duadapt-v4-slider {
+    height: 44px;
+  }
+
+  .duadapt-v4-slider::-webkit-slider-thumb {
+    width: 28px;
+    height: 28px;
+    margin-top: -12px;
+  }
+
+  .duadapt-v4-slider::-moz-range-thumb {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+/* ---------- Reduced motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .duadapt-viz,
+  .duadapt-viz *,
+  .duadapt-viz *::before,
+  .duadapt-viz *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

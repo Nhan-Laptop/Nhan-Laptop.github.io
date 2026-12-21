@@ -571,6 +571,10 @@ function mount(host: HTMLElement): void {
           ? 'Replay simulation from round 0'
           : 'Play simulation',
     );
+
+    const simDetail = { posture: postureLabel, scenario: state.scenario, round: upto };
+    (window as unknown as { __duadaptSimState?: typeof simDetail }).__duadaptSimState = simDetail;
+    window.dispatchEvent(new CustomEvent('duadapt:sim-state', { detail: simDetail }));
   }
 
   function stopLoop(): void {

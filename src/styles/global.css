@@ -5,7 +5,6 @@
 @import './prose.css';
 @import './code.css';
 @import './pet.css';
-@import './duadapt-sim.css';
 
 @theme {
   --color-void: #020309;
