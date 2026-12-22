@@ -187,6 +187,42 @@ test('the homepage has one h1, every chapter, and the galaxy stage', async () =>
   await fs.access(path.join(dist, 'og.jpg'));
 });
 
+/** Rules of the built stylesheets as { selector, body, media }, enough to check what survives minification. */
+async function builtRules() {
+  const css = (await Promise.all((await walk(path.join(dist, '_astro'), '.css')).map((f) => fs.readFile(f, 'utf8')))).join('\n');
+  const rules = [];
+  const parse = (text, media) => {
+    let i = 0;
+    while (i < text.length) {
+      const open = text.indexOf('{', i);
+      if (open < 0) return;
+      let depth = 1;
+      let end = open + 1;
+      for (; depth && end < text.length; end++) depth += text[end] === '{' ? 1 : text[end] === '}' ? -1 : 0;
+      const selector = text.slice(i, open).split(';').pop().trim();
+      const body = text.slice(open + 1, end - 1);
+      if (/^@(media|layer|supports)/.test(selector)) parse(body, selector.startsWith('@media') ? `${media} ${selector}`.trim() : media);
+      else rules.push({ selector, body, media });
+      i = end;
+    }
+  };
+  parse(css, '');
+  return rules;
+}
+/** Value of the standard (unprefixed) backdrop-filter, or undefined when only the -webkit- twin is left. */
+const backdrop = (body) => body.match(/(?:^|;)backdrop-filter:([^;]+)/)?.[1];
+
+test('pet controls keep their backdrop blur in the built CSS, and lose it on phones', async () => {
+  const rules = await builtRules();
+  for (const selector of ['[data-pet-popover]', '[data-pet-header-trigger]']) {
+    const values = rules
+      .filter((r) => r.selector.split(',').includes(selector) && /backdrop-filter/.test(r.body))
+      .map((r) => [r.media, backdrop(r.body)]);
+    assert.ok(values.some(([media, v]) => !media && v?.includes('blur(14px)')), `${selector} blur: ${JSON.stringify(values)}`);
+    assert.ok(values.some(([media, v]) => /767px|768px/.test(media) && v === 'none'), `${selector} phone: ${JSON.stringify(values)}`);
+  }
+});
+
 test('collapsible details and HackMD spoilers stay balanced and never swallow headings', async () => {
   const pages = (await walk(path.join(dist, 'posts'), '.html')).sort();
   let articles = 0;

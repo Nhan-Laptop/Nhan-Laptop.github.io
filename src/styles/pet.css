@@ -331,8 +331,8 @@
     inset 0 1px 0 rgb(255 255 255 / 0.1),
     0 24px 64px -20px rgb(0 0 0 / 0.78),
     0 6px 20px -6px rgb(0 0 0 / 0.45);
-  backdrop-filter: blur(14px) saturate(135%);
   -webkit-backdrop-filter: blur(14px) saturate(135%);
+  backdrop-filter: blur(14px) saturate(135%); /* standard property last, or Lightning CSS drops it */
 }
 
 @media (min-width: 1420px) and (min-height: 680px) {
@@ -375,8 +375,8 @@
   color: var(--color-ink);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  backdrop-filter: blur(14px) saturate(135%);
   transition:
     color 180ms ease,
     border-color 180ms ease,
@@ -406,6 +406,21 @@
 
   [data-pet-popover] {
     display: none !important;
+  }
+}
+
+/* No backdrop blur on phones; a denser fill stands in. */
+@media (max-width: 767px) {
+  [data-pet-popover] {
+    background: linear-gradient(168deg, rgb(14 18 34 / 0.94) 0%, rgb(6 9 18 / 0.96) 100%);
+  }
+  [data-pet-header-trigger] {
+    background: rgb(12 16 32 / 0.95);
+  }
+  [data-pet-popover],
+  [data-pet-header-trigger] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 
