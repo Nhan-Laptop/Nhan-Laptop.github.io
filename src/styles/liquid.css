@@ -3,6 +3,7 @@
    The material hangs on .lg-surface and .lg-lens. Their ancestors (header, .shell,
    <nav>) must stay free of backdrop-filter, filter, opacity, mask, clip-path,
    mix-blend-mode and view-transition-name: any of those cuts the glass off from the page.
+   Breakpoints are in rem to switch together with Tailwind's md/lg in SiteHeader.astro.
    Standard backdrop-filter goes last: Lightning CSS drops it when a -webkit- twin follows.
    ========================================================================== */
 
@@ -69,7 +70,7 @@
   mask-composite: exclude;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 48rem) {
   .lg-surface,
   .lg-capsule {
     background: var(--color-glass);
@@ -82,7 +83,7 @@
   color: var(--color-ink);
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 64rem) {
   .lg-surface {
     display: block;
     inset: 0;
@@ -151,7 +152,7 @@
   .lg-capsule {
     background: var(--color-panel);
   }
-  @media (max-width: 1023px) {
+  @media (width < 64rem) {
     [data-header] {
       background: var(--color-void);
     }

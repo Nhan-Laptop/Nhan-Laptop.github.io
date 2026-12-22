@@ -112,9 +112,9 @@ import { url } from '../lib/site';
       {/* Dispersion: one pass per colour channel, each bent a little less than the last. */}
       <feDisplacementMap in="SourceGraphic" in2="map" xChannelSelector="R" yChannelSelector="G" data-ca="1"></feDisplacementMap>
       <feColorMatrix type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"></feColorMatrix>
-      <feDisplacementMap in="SourceGraphic" in2="map" xChannelSelector="R" yChannelSelector="G" data-ca="0.9"></feDisplacementMap>
+      <feDisplacementMap in="SourceGraphic" in2="map" xChannelSelector="R" yChannelSelector="G" data-ca="0.92"></feDisplacementMap>
       <feColorMatrix type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="g"></feColorMatrix>
-      <feDisplacementMap in="SourceGraphic" in2="map" xChannelSelector="R" yChannelSelector="G" data-ca="0.8"></feDisplacementMap>
+      <feDisplacementMap in="SourceGraphic" in2="map" xChannelSelector="R" yChannelSelector="G" data-ca="0.84"></feDisplacementMap>
       <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="b"></feColorMatrix>
       <feBlend mode="screen" in="r" in2="g" result="rg"></feBlend>
       <feBlend mode="screen" in="rg" in2="b"></feBlend>

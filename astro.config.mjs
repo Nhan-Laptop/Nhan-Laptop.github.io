@@ -16,6 +16,8 @@ export default defineConfig({
   integrations: [sitemap()],
   devToolbar: { enabled: false },
   vite: {
+    // Safari 16-17 only know -webkit-backdrop-filter; without them here the build keeps one form and drops the other.
+    build: { cssTarget: ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'] },
     plugins: [tailwindcss()],
   },
 });

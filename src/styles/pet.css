@@ -395,7 +395,7 @@
 }
 
 /* No backdrop blur on phones; a denser fill stands in. */
-@media (max-width: 767px) {
+@media (width < 48rem) {
   [data-pet-popover] {
     background: linear-gradient(168deg, rgb(14 18 34 / 0.94) 0%, rgb(6 9 18 / 0.96) 100%);
     -webkit-backdrop-filter: none;

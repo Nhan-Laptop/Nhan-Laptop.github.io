@@ -220,10 +220,10 @@ test('pet controls keep their backdrop blur in the built CSS, and lose it on pho
       .map((r) => [r.media, backdrop(r.body)]);
   const popover = blurs('[data-pet-popover]');
   assert.ok(popover.some(([media, v]) => !media && v?.includes('blur(14px)')), `popover blur: ${JSON.stringify(popover)}`);
-  assert.ok(popover.some(([media, v]) => /767px|768px/.test(media) && v === 'none'), `popover on phones: ${JSON.stringify(popover)}`);
+  assert.ok(popover.some(([media, v]) => /48rem/.test(media) && v === 'none'), `popover on phones: ${JSON.stringify(popover)}`);
   // The header trigger takes its material from .lg-capsule, which only blurs from 768px.
   const trigger = blurs('.lg-capsule').filter(([, v]) => v !== 'none');
-  assert.ok(trigger.length === 1 && trigger[0][1]?.includes('blur(14px)') && /768px/.test(trigger[0][0]), `trigger: ${JSON.stringify(trigger)}`);
+  assert.ok(trigger.length === 1 && trigger[0][1]?.includes('blur(14px)') && /48rem/.test(trigger[0][0]), `trigger: ${JSON.stringify(trigger)}`);
 });
 
 test('the header glass survives the build, and the rest pill marks exactly the current item', async () => {
@@ -234,6 +234,11 @@ test('the header glass survives the build, and the rest pill marks exactly the c
     ['.lg-nav[data-refract]>.lg-lens', 'lg-lens-filter'],
   ]) {
     assert.ok(rules.some((r) => r.selector.split(',').includes(selector) && backdrop(r.body)?.includes(value)), `${selector} -> ${value}`);
+  }
+
+  // Safari 16-17 need the -webkit- twin, everyone else the standard property.
+  for (const r of rules.filter((r) => /backdrop-filter:/.test(r.body))) {
+    assert.ok(backdrop(r.body) && r.body.includes('-webkit-backdrop-filter:'), `${r.selector}: one form of backdrop-filter was dropped`);
   }
 
   for (const file of await walk(dist, '.html')) {

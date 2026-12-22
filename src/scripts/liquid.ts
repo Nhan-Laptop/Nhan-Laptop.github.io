@@ -73,7 +73,7 @@ function initLiquid(nav: HTMLElement, lens: HTMLElement) {
   const links = [...nav.querySelectorAll('a')];
   const current = links.find((a) => a.hasAttribute('aria-current'));
 
-  const wide = matchMedia('(min-width: 1024px)');
+  const wide = matchMedia('(min-width: 64rem)');
   const calm = [
     '(prefers-reduced-motion: reduce)',
     '(prefers-reduced-transparency: reduce)',
@@ -101,7 +101,7 @@ function initLiquid(nav: HTMLElement, lens: HTMLElement) {
     if (!canRefract) return;
     await Promise.all([
       applyMap('lg-nav-filter', width, height, { bezel: 20, thickness: 30 }),
-      applyMap('lg-lens-filter', lensW, lensH, { bezel: 22, thickness: 22, zoom: 1.2 }),
+      applyMap('lg-lens-filter', lensW, lensH, { bezel: 22, thickness: 22, zoom: 1.12 }),
     ]);
     mapped = true;
     nav.toggleAttribute('data-refract', enabled);
@@ -163,7 +163,9 @@ function initLiquid(nav: HTMLElement, lens: HTMLElement) {
     const at = e.clientX - nav.getBoundingClientRect().left;
     return Math.max(centre(links[0]), Math.min(centre(links[links.length - 1]), at));
   };
-  const nearest = (at: number) => links.reduce((a, b) => (Math.abs(centre(b) - at) < Math.abs(centre(a) - at) ? b : a));
+  // Distance to a link's box, not its centre: the links differ in width.
+  const gap = (a: HTMLElement, at: number) => Math.abs(centre(a) - at) - a.offsetWidth / 2;
+  const nearest = (at: number) => links.reduce((a, b) => (gap(b, at) < gap(a, at) ? b : a));
 
   function cancel() {
     press = null;
@@ -175,14 +177,21 @@ function initLiquid(nav: HTMLElement, lens: HTMLElement) {
     wake();
   }
 
-  /** Eat the click the browser fires right after a drag ends, and no later one. */
+  /** Eat the click that ends a drag, and no later one. Touch browsers may send it in a later task. */
   function swallowClick() {
-    const swallow = (e: Event) => {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-    };
-    addEventListener('click', swallow, { capture: true, once: true });
-    setTimeout(() => removeEventListener('click', swallow, true));
+    const done = new AbortController();
+    const once = { capture: true, signal: done.signal };
+    addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        done.abort();
+      },
+      once,
+    );
+    addEventListener('pointerdown', () => done.abort(), once);
+    setTimeout(() => done.abort(), 400);
   }
 
   nav.addEventListener('pointerdown', (e) => {
