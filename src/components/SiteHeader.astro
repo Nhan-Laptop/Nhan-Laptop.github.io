@@ -81,7 +81,7 @@ import { url } from '../lib/site';
         class="lg-capsule grid size-11 place-items-center text-ink md:hidden"
         aria-label="Open menu"
       >
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h16M4 16h16"></path></svg>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h16"></path><path d="M4 16h16"></path></svg>
       </button>
     </div>
   </div>
@@ -89,8 +89,9 @@ import { url } from '../lib/site';
   <nav
     id="mobile-menu"
     aria-label="Mobile"
+    data-lenis-prevent
     hidden
-    class="shell pb-6 md:hidden"
+    class="shell max-h-[calc(100dvh-var(--header-h))] overflow-y-auto overscroll-contain pb-6 md:hidden"
   >
     <div class="glass flex flex-col rounded-3xl p-2">
       <a href={url('/')} class="rounded-2xl px-4 py-3.5 text-lg">Home</a>
@@ -122,3 +123,6 @@ import { url } from '../lib/site';
     </filter>
   </svg>
 </header>
+
+{/* Dims the page behind the open phone menu; a tap here closes it. */}
+<div data-menu-backdrop data-lenis-prevent hidden class="fixed inset-0 z-40 touch-none bg-void/70 md:hidden"></div>

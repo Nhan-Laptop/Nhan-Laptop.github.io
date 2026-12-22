@@ -66,6 +66,24 @@ const image = new URL(ogImage, SITE.url).href;
     <link rel="alternate" type="application/rss+xml" title={SITE.name} href={url('/rss.xml')} />
     <link rel="sitemap" href={url('/sitemap-index.xml')} />
     <script is:inline>document.documentElement.classList.add('js');</script>
+    {/* Inline on purpose: from the external stylesheet Chrome often reveals the page before it has seen the opt-in, and drops the transition. */}
+    <style is:inline>@view-transition{navigation:auto}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}</style>
+    {/* A running transition covers the page and swallows taps: end it on the first press and hand the click to what is underneath. */}
+    <script is:inline>
+      addEventListener('pagereveal', ({ viewTransition: vt }) => {
+        if (!vt) return;
+        let running = true;
+        let pressed = false;
+        const end = () => (running = false);
+        vt.finished.then(end, end);
+        addEventListener('pointerdown', () => { if ((pressed = running)) vt.skipTransition(); }, true);
+        addEventListener('click', (e) => {
+          if (!pressed || e.target !== document.documentElement) return;
+          pressed = false;
+          document.elementFromPoint(e.clientX, e.clientY)?.dispatchEvent(new MouseEvent('click', e));
+        }, true);
+      });
+    </script>
     <slot name="head" />
   </head>
   <body class={bodyClass}>

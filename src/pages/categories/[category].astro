@@ -24,7 +24,7 @@ const tags = [...new Set(posts.flatMap((p) => p.tags))].sort();
       <SplitText text={cat.plural} />
     </h1>
     <p class="mt-5 max-w-2xl text-lg leading-relaxed text-mist sm:text-xl" data-reveal style="--i:2">{cat.blurb}</p>
-    <nav aria-label="Other categories" class="mt-8 flex flex-wrap gap-2" data-reveal style="--i:3">
+    <nav aria-label="Other categories" class="mt-8 chip-row flex flex-wrap gap-2" data-reveal style="--i:3">
       {
         CATEGORY_ORDER.map((k) => (
           <a class="chip" href={CATEGORIES[k].href} aria-current={k === key ? 'page' : undefined}>
@@ -52,7 +52,7 @@ const tags = [...new Set(posts.flatMap((p) => p.tags))].sort();
       tags.length > 0 && (
         <div class="mt-14">
           <p class="eyebrow">Tags in {cat.plural.toLowerCase()}</p>
-          <ul class="mt-4 flex flex-wrap gap-2">
+          <ul class="mt-4 chip-row flex flex-wrap gap-2">
             {tags.map((t) => (
               <li>
                 <a class="chip" href={tagHref(t)}>

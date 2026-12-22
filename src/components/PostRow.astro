@@ -42,7 +42,7 @@ const cat = CATEGORIES[post.category];
       {showSummary && post.summary && <p class="mt-2 line-clamp-2 max-w-3xl text-[15px] leading-relaxed text-mist">{post.summary}</p>}
       {
         showTags && post.tags.length > 0 && (
-          <ul class="relative z-10 mt-3 flex flex-wrap gap-1.5">
+          <ul class="relative z-10 mt-3 chip-row flex flex-wrap gap-1.5">
             {post.tags.map((t) => (
               <li>
                 <a class="chip" href={tagHref(t)}>

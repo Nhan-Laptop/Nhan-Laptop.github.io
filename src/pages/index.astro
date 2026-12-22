@@ -17,6 +17,13 @@ const malware = learning.filter((p) => /malware-for-beginner-part-/i.test(p.id))
 const crypto = learning.filter((p) => p.topic !== 'malware-binary').slice(0, 7);
 const life = posts.filter((p) => p.category === 'life');
 const projects = posts.filter((p) => p.category === 'project');
+// A post can sit in two chapters, but one page may use a view-transition name only once.
+const named = new Set<string>();
+const titleTransition = (id: string) => {
+  if (named.has(id)) return undefined;
+  named.add(id);
+  return `view-transition-name: t-${hash(id)}`;
+};
 const featuredProject = projects[0];
 const featuredStatus = featuredProject?.status?.replace(/\s*\([^)]*\)\s*$/, '').trim() ?? '';
 const featuredName = featuredProject?.title.split(':')[0].trim() ?? '';
@@ -111,12 +118,12 @@ const chapterSection = 'pointer-events-none relative z-10 flex min-h-[76svh] sm:
           <span>
             {featuredProject ? (
               featuredStatus ? (
-                <>{featuredStatus} — <a href={featuredProject.href} class="link-underline text-ink">{featuredName}</a></>
+                <>{featuredStatus} — <a href={featuredProject.href} class="link-underline tap text-ink">{featuredName}</a></>
               ) : (
-                <>Currently building <a href={featuredProject.href} class="link-underline text-ink">{featuredProject.title}</a></>
+                <>Currently building <a href={featuredProject.href} class="link-underline tap text-ink">{featuredProject.title}</a></>
               )
             ) : (
-              <>Studying <a href={url('/categories/learning.html')} class="link-underline text-ink">lattice cryptography &amp; protocol security</a></>
+              <>Studying <a href={url('/categories/learning.html')} class="link-underline tap text-ink">lattice cryptography &amp; protocol security</a></>
             )}
           </span>
         </p>
@@ -154,12 +161,12 @@ const chapterSection = 'pointer-events-none relative z-10 flex min-h-[76svh] sm:
         <ul class="mt-7 flex flex-col">
           {
             latest.map((p, i) => (
-              <li class="post-row border-t border-line py-4" data-reveal style={`--i:${i}`}>
-                <a href={p.href} class="flex items-start gap-4">
+              <li class="post-row border-t border-line" data-reveal style={`--i:${i}`}>
+                <a href={p.href} class="flex items-start gap-4 py-4">
                   <span class="dot mt-2.5" style={`color:${CATEGORIES[p.category].color}`} />
                   <span class="flex min-w-0 flex-1 flex-col gap-1">
-                    <span class="text-[17px] font-medium leading-snug tracking-[-0.015em] text-ink sm:text-lg" style={`view-transition-name: t-${hash(p.id)}`}>{p.title}</span>
-                    <span class="font-mono text-xs text-dim">
+                    <span class="text-[17px] font-medium leading-snug tracking-[-0.015em] text-ink sm:text-lg" style={titleTransition(p.id)}>{p.title}</span>
+                    <span class="font-mono text-xs text-mist">
                       <span style={`color:${CATEGORIES[p.category].color}`}>{CATEGORIES[p.category].label}</span> · {formatDate(p.date)} · {p.minutes} min
                     </span>
                   </span>
@@ -203,9 +210,9 @@ const chapterSection = 'pointer-events-none relative z-10 flex min-h-[76svh] sm:
                         <span class="min-w-0">{p.status || 'research prototype'}</span>
                       </span>
                     </span>
-                    <span class="text-2xl font-medium leading-snug tracking-[-0.025em] text-ink" style={`view-transition-name: t-${hash(p.id)}`}>{p.title}</span>
+                    <span class="text-2xl font-medium leading-snug tracking-[-0.025em] text-ink" style={titleTransition(p.id)}>{p.title}</span>
                     <span class="max-w-2xl text-[15px] leading-relaxed text-mist">{p.summary}</span>
-                    <span class="font-mono text-xs text-dim">{formatDate(p.date)} · {p.minutes} min read</span>
+                    <span class="font-mono text-xs text-mist">{formatDate(p.date)} · {p.minutes} min read</span>
                   </div>
                   <span class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.08em] text-aurora transition-transform duration-300 group-hover:translate-x-1">
                     Read project note →
@@ -254,16 +261,16 @@ const chapterSection = 'pointer-events-none relative z-10 flex min-h-[76svh] sm:
             <li data-reveal style={`--i:${Math.min(i, 7)}`}>
               <a href={p.href} class="glass glass-lift group flex h-full flex-col justify-between gap-4 rounded-3xl p-5 hover:border-star/45">
                 <div class="flex flex-col gap-2.5">
-                  <span class="flex items-center justify-between font-mono text-xs uppercase tracking-[0.08em] text-dim">
+                  <span class="flex items-center justify-between font-mono text-xs uppercase tracking-[0.08em] text-mist">
                     <span>{formatDate(p.date)}</span>
-                    <span class="text-star/90">{p.minutes} min</span>
+                    <span class="text-star">{p.minutes} min</span>
                   </span>
-                  <span class="text-lg font-medium leading-snug tracking-[-0.018em] text-ink" style={`view-transition-name: t-${hash(p.id)}`}>{p.title}</span>
+                  <span class="text-lg font-medium leading-snug tracking-[-0.018em] text-ink" style={titleTransition(p.id)}>{p.title}</span>
                   {p.summary && <span class="line-clamp-2 text-sm leading-relaxed text-mist">{p.summary}</span>}
                 </div>
                 {
                   p.tags.length > 0 && (
-                    <span class="flex flex-wrap gap-x-2.5 gap-y-1 border-t border-line pt-3 font-mono text-xs text-dim">
+                    <span class="flex flex-wrap gap-x-2.5 gap-y-1 border-t border-line pt-3 font-mono text-xs text-mist">
                       {p.tags.slice(0, 3).map((t) => <span>#{t}</span>)}
                     </span>
                   )
@@ -297,7 +304,7 @@ const chapterSection = 'pointer-events-none relative z-10 flex min-h-[76svh] sm:
                 <span class="text-nebula">{malware.length} parts</span>
                 <span>windows · pe · shellcode</span>
               </div>
-              <a href={malware[0].href} class="link-underline mt-3 inline-block text-2xl font-medium tracking-[-0.025em] text-ink">
+              <a href={malware[0].href} class="link-underline tap mt-3 inline-block text-2xl font-medium tracking-[-0.025em] text-ink">
                 Malware for Beginners
               </a>
               <ol class="mt-5 grid gap-2 sm:grid-cols-5">
@@ -322,7 +329,7 @@ const chapterSection = 'pointer-events-none relative z-10 flex min-h-[76svh] sm:
             crypto.map((p, i) => (
               <li class="post-row border-b border-line last:border-b-0" data-reveal style={`--i:${i}`}>
                 <a href={p.href} class="flex items-baseline justify-between gap-4 py-4">
-                  <span class="font-medium leading-snug text-ink" style={`view-transition-name: t-${hash(p.id)}`}>{p.title}</span>
+                  <span class="font-medium leading-snug text-ink" style={titleTransition(p.id)}>{p.title}</span>
                   <span class="shrink-0 font-mono text-xs text-mist">{p.tags[0] ? `#${p.tags[0]}` : `${p.minutes} min`}</span>
                 </a>
               </li>
@@ -348,13 +355,13 @@ const chapterSection = 'pointer-events-none relative z-10 flex min-h-[76svh] sm:
           <p class="font-mono text-xs uppercase tracking-[0.1em] text-star">/now</p>
           <ul class="flex flex-col gap-3.5 text-[17px] leading-snug text-ink">
             {projects[0] ? (
-              <li><span class="text-mist">Research: </span><a class="link-underline text-aurora" href={projects[0].href}>{projects[0].title.split(':')[0]}</a> — accepted at ACM AsiaCCS '27 (Cycle 1)</li>
+              <li><span class="text-mist">Research: </span><a class="link-underline tap text-aurora" href={projects[0].href}>{projects[0].title.split(':')[0]}</a> — accepted at ACM AsiaCCS '27 (Cycle 1)</li>
             ) : (
               <li><span class="text-mist">Building: </span>writing up the next research project note</li>
             )}
             <li><span class="text-mist">Studying: </span>lattices: MP-LWE, PKEET, IBE/HIBE</li>
             <li><span class="text-mist">Just shipped: </span>Malware for Beginners, all {malware.length} parts</li>
-            {life[0] && <li><span class="text-mist">Life: </span><a class="link-underline text-star" href={life[0].href}>{life[0].title}</a></li>}
+            {life[0] && <li><span class="text-mist">Life: </span><a class="link-underline tap text-star" href={life[0].href}>{life[0].title}</a></li>}
           </ul>
         </div>
         <div

@@ -76,6 +76,38 @@
   inset: -1px;
 }
 
+/* Phone menu: the two bars turn into an X, the panel drops in, the page behind stays put. */
+[data-menu-toggle] path {
+  transform-origin: 12px 12px;
+  transition: transform 340ms var(--ease-out-expo);
+}
+[data-menu-toggle][aria-expanded='true'] path:first-child {
+  transform: rotate(45deg) translateY(4px);
+}
+[data-menu-toggle][aria-expanded='true'] path:last-child {
+  transform: rotate(-45deg) translateY(-4px);
+}
+html[data-menu-open] {
+  overflow: hidden;
+}
+#mobile-menu > .glass {
+  animation: menu-in 340ms var(--ease-out-expo);
+}
+[data-menu-backdrop] {
+  animation: menu-dim 240ms ease;
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+@keyframes menu-dim {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (min-width: 48rem) {
   .lg-surface,
   .lg-capsule {

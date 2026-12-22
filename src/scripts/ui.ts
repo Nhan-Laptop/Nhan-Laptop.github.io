@@ -3,11 +3,34 @@
 /* Mobile menu */
 const toggle = document.querySelector<HTMLButtonElement>('[data-menu-toggle]');
 const menu = document.getElementById('mobile-menu');
-toggle?.addEventListener('click', () => {
-  const open = toggle.getAttribute('aria-expanded') !== 'true';
+const backdrop = document.querySelector<HTMLElement>('[data-menu-backdrop]');
+const menuOpen = () => toggle?.getAttribute('aria-expanded') === 'true';
+function setMenu(open: boolean, refocus = false) {
+  if (!toggle || !menu || !backdrop || open === menuOpen()) return;
   toggle.setAttribute('aria-expanded', String(open));
   toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
-  if (menu) menu.hidden = !open;
+  menu.hidden = backdrop.hidden = !open;
+  document.documentElement.toggleAttribute('data-menu-open', open);
+  document.querySelectorAll<HTMLElement>('#main, body > footer').forEach((el) => (el.inert = open));
+  if (refocus) toggle.focus({ preventScroll: true });
+}
+toggle?.addEventListener('click', () => setMenu(!menuOpen()));
+backdrop?.addEventListener('click', () => setMenu(false, true));
+// Search and pet controls open their own layer: step aside without taking focus from it.
+document.querySelectorAll('[data-cmdk-open], [data-pet-header-trigger]').forEach((el) => el.addEventListener('click', () => setMenu(false)));
+// Capture phase, so one Esc closes only the menu and not a page's own card underneath.
+addEventListener(
+  'keydown',
+  (event) => {
+    if (event.key !== 'Escape' || !menuOpen() || document.querySelector('dialog[open]')) return;
+    event.stopPropagation();
+    setMenu(false, true);
+  },
+  true,
+);
+matchMedia('(min-width: 48rem)').addEventListener('change', () => setMenu(false));
+addEventListener('pageshow', (event) => {
+  if (event.persisted) setMenu(false);
 });
 
 /* Reveal on scroll */

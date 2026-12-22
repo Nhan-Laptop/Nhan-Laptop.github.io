@@ -54,9 +54,9 @@ const toc = headings.filter((h) => h.depth <= 3);
 
   <header class="shell relative pt-[calc(var(--header-h)+48px)] pb-10 sm:pt-[calc(var(--header-h)+76px)] sm:pb-12">
     <nav aria-label="Breadcrumb" class="eyebrow flex flex-wrap items-center gap-2" data-reveal>
-      <a href={url('/')} class="text-mist hover:text-ink">Home</a>
+      <a href={url('/')} class="tap text-mist hover:text-ink">Home</a>
       <span aria-hidden="true" class="text-dim">/</span>
-      <a href={cat.href} class="flex items-center gap-2 hover:text-ink" style={`color:${cat.color}`}><span class="dot size-1.5"></span>{cat.plural}</a>
+      <a href={cat.href} class="tap flex items-center gap-2 hover:text-ink" style={`color:${cat.color}`}><span class="dot size-1.5"></span>{cat.plural}</a>
     </nav>
     {
       status && (
@@ -78,7 +78,7 @@ const toc = headings.filter((h) => h.depth <= 3);
       <span>{minutes} min read</span>
       {
         tags.length > 0 && (
-          <ul class="flex flex-wrap gap-1.5">
+          <ul class="chip-row flex flex-wrap gap-1.5">
             {tags.map((t) => (
               <li>
                 <a class="chip" href={tagHref(t)}>

@@ -226,6 +226,8 @@ Compact pill filters and metadata counters (`>= 12px` mono/sans) with guaranteed
 
 ### Signature Components
 - **Star Atlas (`⌘K` Command Palette):** Native `<dialog>` search/navigation launcher with scope tabs, recent history, keyboard arrows/Ctrl-N/P, and accessible `>= 32px` close/clear controls.
+- **Phone menu:** The two bars morph into an X (340ms); a `void/70` dim (no blur) covers the locked page. Closes on Esc, a tap outside, or the button, and focus returns to the button.
+- **Slim controls on touch:** Chips stay `32px` tall and text links keep their size; an invisible `44px` box (`.chip`, `.tap`) takes the tap, and `.chip-row` opens to a `12px` row gap so boxes never overlap.
 - **Universe Map (`/universe.html`):** Interactive 3D spiral galaxy where each post is a category-colored star (`44×44px` invisible hit target around the luminous star dot), filterable by arm, with a full accessible star list fallback.
 - **Free-Roaming 2D Pixel Pet (`PixelPet.astro`):** MIT-licensed vendored sprites (`fox`, `akita`, `crab`, `rubber-duck`) roaming freely in 2D (`z-index: 20`, `pointer-events: none` overlay), controlled via a wide-desktop right-margin vertical rail (`>= 1420px`, height `>= 680px`) or header trigger + transient popover (`< 1420px`), with `>= 4.5:1` backed `zZz` sleep tag and static frame-0 freeze under reduced motion.
 

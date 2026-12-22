@@ -251,6 +251,21 @@ test('the header glass survives the build, and the rest pill marks exactly the c
   }
 });
 
+test('page transitions are opted in inline and never see a duplicate name', async () => {
+  const pages = await walk(dist, '.html');
+  assert.ok(pages.length > 30, `only ${pages.length} page(s) checked`);
+  for (const file of pages) {
+    const html = await fs.readFile(file, 'utf8');
+    const page = rel(file, dist);
+    if (html.includes('data-header')) {
+      const head = html.slice(0, html.indexOf('</head>'));
+      assert.match(head, /<style>[^<]*@view-transition\{navigation:auto\}/, `${page}: from the external CSS Chrome drops most transitions`);
+    }
+    const names = [...html.matchAll(/style="view-transition-name: ([^";]+)/g)].map((m) => m[1]);
+    assert.equal(new Set(names).size, names.length, `${page}: duplicate view-transition-name aborts the transition`);
+  }
+});
+
 test('collapsible details and HackMD spoilers stay balanced and never swallow headings', async () => {
   const pages = (await walk(path.join(dist, 'posts'), '.html')).sort();
   let articles = 0;

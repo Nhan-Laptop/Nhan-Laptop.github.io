@@ -17,7 +17,7 @@ import { url } from '../../lib/site';
       <SplitText text="Filter the sky." />
     </h1>
     <p class="mt-3 text-base text-mist sm:text-lg" data-reveal style="--i:1">{tags.length} topics across {posts.length} published entries.</p>
-    <div class="mt-8 flex flex-wrap gap-2" role="group" aria-label="Filter by tag" data-reveal style="--i:2">
+    <div class="mt-8 chip-row flex flex-wrap gap-2" role="group" aria-label="Filter by tag" data-reveal style="--i:2">
       <button type="button" class="chip" data-tag-filter="" aria-pressed="true">All <span class="chip-count">{posts.length}</span></button>
       {
         tags.map(([t, n]) => (
