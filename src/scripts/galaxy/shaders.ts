@@ -21,6 +21,7 @@ vec3 applyLowTierAdditive(vec3 col) {
 const UV_VERT = /* glsl */ `varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
 export const FAR_GALAXY_VERT = UV_VERT;
 export const OBLIQUE_NEBULA_VERT = UV_VERT;
+export const FIELD_VERT = UV_VERT;
 export const SHOOTING_STAR_VERT = UV_VERT;
 
 const PV = /* glsl */ `varying vec3 vColor;varying float vAlpha;`;
@@ -59,6 +60,12 @@ export const GLOW_FRAG = /* glsl */ `varying vec2 vPos;uniform float uIntensity;
 /** Dark absorption dust planes: domain-warped patchy ridged filaments inside the arms + bar lanes. */
 export const ABSORPTION_DUST_FRAG = /* glsl */ `varying vec2 vPos;uniform float uOpacity;uniform float uB;uniform float uR0;${TONE_MAP_CHUNK}${NOISE2}${ARM_FN}void main(){vec2 p=vPos;float r=length(p);float th=atan(p.y,p.x+1e-6);float sw=th-log(max(r,uR0*.6)/uR0)/uB;vec2 q=vec2(cos(sw),sin(sw))*r;float w=1.6+.07*r;float dw=fbm2(q*.14+2.3)-.5;float lanes=arms(r+.95+.03*r+dw*3.8,th+dw*.34,w*.56)*smoothstep(uR0*.75,uR0*1.5,r);float wisps=smoothstep(.28,.84,rid2(q*.42+1.7))*smoothstep(.22,.72,fbm2(q*.24-4.1));float side=p.x>=.0?1.:-1.;float bd=(p.y-side*(1.25+abs(p.x)*.05))/.52;float bar=.58*exp(-bd*bd)*smoothstep(.8,2.4,abs(p.x))*exp(-p.x*p.x/64.);float dens=clamp((lanes*1.55+bar*.95)*wisps,.0,.80);dens*=1.-smoothstep(22.,42.,r);if(dens<.004)discard;vec3 col=vec3(.003,.002,.009)*(.6+1.4*rid2(q*.7+3.));gl_FragColor=vec4(applyLowTierOutput(col),dens*uOpacity);}`;
 
+/** One-off bake of a static field (bake.ts), and the cheap materials that sample the result. */
+export const BAKE_VERT = /* glsl */ `varying vec2 vPos;varying vec2 vUv;uniform float uHalf;void main(){vUv=uv;vPos=position.xy*uHalf;gl_Position=vec4(position.xy,0.,1.);}`;
+export const GLOW_BAKED_FRAG = /* glsl */ `varying vec2 vUv;uniform sampler2D uField;uniform float uIntensity;${TONE_MAP_CHUNK}void main(){vec3 col=texture2D(uField,vUv).rgb*uIntensity;${ADD_END}`;
+export const OBLIQUE_BAKED_FRAG = /* glsl */ `varying vec2 vUv;uniform sampler2D uField;uniform float uIntensity;${TONE_MAP_CHUNK}void main(){vec3 col=min(texture2D(uField,vUv).rgb*uIntensity,vec3(0.09));${ADD_END}`;
+export const ABSORPTION_BAKED_FRAG = /* glsl */ `varying vec2 vUv;uniform sampler2D uField;uniform float uOpacity;${TONE_MAP_CHUNK}void main(){vec4 f=texture2D(uField,vUv);if(f.a<.004)discard;gl_FragColor=vec4(applyLowTierOutput(f.rgb),f.a*uOpacity);}`;
+
 /** A camera-facing glow for the bulge — the brightest, most bloomed part of the image. */
 export const CORE_VERT = /* glsl */ `varying vec2 vUv;void main(){vUv=uv*2.-1.;vec4 mv=modelViewMatrix*vec4(.0,.0,.0,1.);vec2 scale=vec2(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz));mv.xy+=position.xy*scale;gl_Position=projectionMatrix*mv;}`;
 
@@ -71,7 +78,11 @@ export const FAR_GALAXY_FRAG = /* glsl */ `varying vec2 vUv;uniform vec3 uColor;
 export const HERO_STAR_FRAG = /* glsl */ `${PVS}${TONE_MAP_CHUNK}void main(){vec2 p=gl_PointCoord*2.-1.;float r2=dot(p,p);if(r2>1.)discard;float a=vSeed*6.2831853;float c=cos(a),s=sin(a);vec2 q=mat2(c,-s,s,c)*p;float airy=exp(-r2*11.)*1.1+exp(-r2*2.)*.16;float fade=1.-smoothstep(.72,1.,sqrt(r2));float sx=exp(-abs(q.x)*3.4)*exp(-q.y*q.y*210.);float sy=exp(-abs(q.y)*3.4)*exp(-q.x*q.x*210.);float spikes=(sx+sy)*fade;vec3 col=vColor*(airy+spikes*.62)*vAlpha;${ADD_END}`;
 
 /** Tilted deep-indigo / royal-violet volumetric nebula sheets, low HDR (<= 0.09 linear). */
-export const OBLIQUE_NEBULA_FRAG = /* glsl */ `varying vec2 vUv;uniform float uIntensity;uniform float uSeed;${TONE_MAP_CHUNK}${NOISE2}void main(){vec2 p=vUv*2.-1.;float edge=1.-smoothstep(.35,.98,length(p));if(edge<=.001)discard;float a=uSeed*6.2831853;float c=cos(a),s=sin(a);vec2 q=mat2(c,-s,s,c)*p;float warp=fbm2(q*1.55+vec2(3.1,7.7));float billow=fbm2(q*2.15+warp*1.5+vec2(9.2,1.3));float fine=fbm2(q*4.4-billow*1.1+vec2(2.2,5.1));float dens=smoothstep(.25,.78,billow)*(.55+.45*fine);vec3 indigo=vec3(.011,.007,.051);vec3 violet=vec3(.048,.025,.194);vec3 mint=vec3(.09,.42,.31);vec3 col=mix(indigo,violet,smoothstep(.28,.78,billow*.8+fine*.3));float ion=smoothstep(.62,.92,fine*billow)*.08;col=mix(col,mint,ion);col=min(col*dens*edge*uIntensity,vec3(0.09));${ADD_END}`;
+export const OBLIQUE_NEBULA_FRAG = /* glsl */ `varying vec2 vUv;uniform float uIntensity;uniform float uSeed;${TONE_MAP_CHUNK}${NOISE2}void main(){vec2 p=vUv*2.-1.;float edge=1.-smoothstep(.35,.98,length(p));if(edge<=.001)discard;float a=uSeed*6.2831853;float c=cos(a),s=sin(a);vec2 q=mat2(c,-s,s,c)*p;float warp=fbm2(q*1.55+vec2(3.1,7.7));float billow=fbm2(q*2.15+warp*1.5+vec2(9.2,1.3));float fine=fbm2(q*4.4-billow*1.1+vec2(2.2,5.1));float dens=smoothstep(.25,.78,billow)*(.55+.45*fine);vec3 indigo=vec3(.011,.007,.051);vec3 violet=vec3(.048,.025,.194);vec3 mint=vec3(.09,.42,.31);vec3 col=mix(indigo,violet,smoothstep(.28,.78,billow*.8+fine*.3));float ion=smoothstep(.62,.92,fine*billow)*.08;col=mix(col,mint,ion);col*=dens*edge*uIntensity;
+#ifndef BAKE
+col=min(col,vec3(0.09));
+#endif
+${ADD_END}`;
 
 /** Foreground camera-wrapped parallax motes. */
 export const MOTE_VERT = /* glsl */ `attribute float aSize;attribute float aBright;attribute float aSeed;uniform float uScale;uniform float uPixelRatio;uniform float uMaxSize;uniform float uTime;uniform float uFade;uniform vec3 uCamPos;uniform float uBoxSize;${PV}void main(){float halfBox=.5*uBoxSize;vec3 driftPos=position+vec3(uTime*1.35,uTime*.42,-uTime*.92);vec3 off=mod(driftPos-uCamPos+halfBox,uBoxSize)-halfBox;vec3 wp=uCamPos+off;vec4 mv=viewMatrix*vec4(wp,1.);float dist=max(-mv.z,.001);float px=aSize*uScale/dist;float alpha=aBright;float minPx=1.4*uPixelRatio;if(px<minPx){alpha*=px/minPx;px=minPx;}px=min(px,uMaxSize*uPixelRatio);alpha*=smoothstep(1.2,6.5,dist);float edge=max(abs(off.x),max(abs(off.y),abs(off.z)));alpha*=1.-smoothstep(halfBox*.82,halfBox,edge);alpha*=.72+.28*sin(uTime*(.6+aSeed*1.4)+aSeed*40.);vColor=color;vAlpha=alpha*uFade;gl_Position=projectionMatrix*mv;gl_PointSize=px;}`;

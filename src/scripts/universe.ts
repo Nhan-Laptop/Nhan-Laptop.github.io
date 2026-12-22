@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GalaxyEngine, webglAvailable } from './galaxy/engine';
 import { armPoint, rng } from './galaxy/model';
+import { createStarDots, type Dot } from './star-dots';
 
 type Star = { id: string; t: string; h: string; c: string; d: string; s: string; g: string[]; m: number };
 const raw = JSON.parse(document.querySelector('[data-stars]')?.textContent || '{"posts":[],"colors":{}}');
@@ -40,6 +41,7 @@ const markers = posts.map((p) => {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'star-marker';
+  b.style.display = 'none'; // until its star is on screen
   b.style.setProperty('--c', colors[p.c] || '#fff');
   b.setAttribute('aria-label', p.t);
   const label = document.createElement('span');
@@ -50,7 +52,7 @@ const markers = posts.map((p) => {
   layer.append(b);
   return { p, b, pos: positions.get(p.id)! };
 });
-const markerCache = markers.map(() => ({ show: false, x: 0, y: 0, scale: 0, z: 0 }));
+const markerCache = markers.map(() => ({ show: false, x: 0, y: 0, z: 0 }));
 
 const hidden = new Set<string>();
 document.querySelectorAll<HTMLButtonElement>('[data-filter]').forEach((btn) => {
@@ -123,6 +125,19 @@ if (!webglAvailable()) {
   const projZ = new Int32Array(markers.length);
   const projShow = new Uint8Array(markers.length);
 
+  const paintDots = createStarDots(document.querySelector<HTMLCanvasElement>('[data-dots]')!, !isMobile);
+  const dots: Dot[] = markers.map((m) => ({ x: 0, y: 0, scale: 1, color: colors[m.p.c] || '#ffffff' }));
+  const byDepth = markers.map((_, i) => i);
+  const shownDots: Dot[] = [];
+  // Cached: reading layout after the marker writes below would force a reflow every frame.
+  let layerWidth = layer.clientWidth;
+  let layerHeight = layer.clientHeight;
+  new ResizeObserver(([entry]) => {
+    layerWidth = entry.contentRect.width;
+    layerHeight = entry.contentRect.height;
+    if (reduced) engine?.renderOnce();
+  }).observe(layer);
+
   const renderMarkers = (e: GalaxyEngine) => {
     const narrow = window.innerWidth < 700;
     const minY = narrow ? 344 : 16;
@@ -143,11 +158,11 @@ if (!webglAvailable()) {
       projZ[i] = 1000 - Math.round(s.depth);
     }
 
-    // On narrow mobile screens, gently separate colliding star markers so every touch target stays >= 32x32 unobscured.
+    // On narrow mobile screens, gently separate colliding star markers so every 44px touch circle stays clear of its neighbours.
     if (narrow) {
-      const minDist = 36;
+      const minDist = 44;
       const minDistSq = minDist * minDist;
-      for (let pass = 0; pass < 4; pass++) {
+      for (let pass = 0; pass < 10; pass++) {
         for (let i = 0; i < markers.length; i++) {
           if (!projShow[i]) continue;
           for (let j = i + 1; j < markers.length; j++) {
@@ -180,18 +195,27 @@ if (!webglAvailable()) {
       if (!show) continue;
       const x = projX[i];
       const y = projY[i];
-      const scale = projScale[i];
       const z = projZ[i];
-      if (Math.abs(x - c.x) >= 0.25 || Math.abs(y - c.y) >= 0.25 || Math.abs(scale - c.scale) >= 0.01 || z !== c.z) {
+      if (Math.abs(x - c.x) >= 0.25 || Math.abs(y - c.y) >= 0.25 || z !== c.z) {
         c.x = x;
         c.y = y;
-        c.scale = scale;
         c.z = z;
-        m.b.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-        m.b.style.setProperty('--s', scale.toFixed(3));
+        m.b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
         m.b.style.zIndex = String(z);
       }
     }
+
+    byDepth.sort((a, b) => projZ[a] - projZ[b]);
+    shownDots.length = 0;
+    for (const i of byDepth) {
+      if (!projShow[i]) continue;
+      const d = dots[i];
+      d.x = projX[i];
+      d.y = projY[i];
+      d.scale = projScale[i];
+      shownDots.push(d);
+    }
+    paintDots(shownDots, layerWidth, layerHeight);
   };
   const startUniverse = () => {
     engine = new GalaxyEngine(canvas, {

@@ -4,12 +4,14 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { generateDust, generateHeroStars, generateMotes, generateNebulae, generateSky, generateStars, MOTE_BOX_SIZE, PITCH, R0, rng, type PointCloud } from './model';
+import { bakeField, canBake } from './bake';
 import { createPlanetSystem, type PlanetPreset, type PlanetSystem, type PlanetUpdateContext } from './planets';
 import {
   ABSORPTION_DUST_FRAG, CORE_FRAG, CORE_VERT, DUST_FRAG, DUST_VERT, FAR_GALAXY_FRAG, FAR_GALAXY_VERT,
   GLOW_FRAG, GLOW_VERT, HERO_STAR_FRAG, HERO_STAR_VERT, MOTE_FRAG, MOTE_VERT, NEBULA_FRAG,
   OBLIQUE_NEBULA_FRAG, OBLIQUE_NEBULA_VERT, SHOOTING_STAR_FRAG, SHOOTING_STAR_VERT,
   STAR_FRAG, STAR_VERT, COMET_FRAG, COMET_VERT,
+  ABSORPTION_BAKED_FRAG, FIELD_VERT, GLOW_BAKED_FRAG, OBLIQUE_BAKED_FRAG,
 } from './shaders';
 
 /** A camera pose orbiting `target`. Angles in radians; `shift` slides the galaxy sideways (fraction of width). */
@@ -44,10 +46,12 @@ const TIERS: Record<Quality, {
   stars: number; dust: number; nebulae: number; sky: number;
   heroStars: number; motes: number; absorptionPlanes: number; obliqueSheets: number;
   bloom: boolean; dpr: number;
+  /** Texture size of the baked disk fields. */
+  field: number;
 }> = {
-  high: { stars: 280_000, dust: 40_000, nebulae: 260, sky: 9000, heroStars: 180, motes: 220, absorptionPlanes: 2, obliqueSheets: 2, bloom: true, dpr: 1.75 },
-  medium: { stars: 160_000, dust: 24_000, nebulae: 190, sky: 6000, heroStars: 80, motes: 140, absorptionPlanes: 2, obliqueSheets: 1, bloom: true, dpr: 1.5 },
-  low: { stars: 85_000, dust: 13_000, nebulae: 130, sky: 4000, heroStars: 0, motes: 0, absorptionPlanes: 1, obliqueSheets: 0, bloom: false, dpr: 1.25 },
+  high: { stars: 280_000, dust: 40_000, nebulae: 260, sky: 9000, heroStars: 180, motes: 220, absorptionPlanes: 2, obliqueSheets: 2, bloom: true, dpr: 1.75, field: 2048 },
+  medium: { stars: 160_000, dust: 24_000, nebulae: 190, sky: 6000, heroStars: 80, motes: 140, absorptionPlanes: 2, obliqueSheets: 1, bloom: true, dpr: 1.5, field: 2048 },
+  low: { stars: 85_000, dust: 13_000, nebulae: 130, sky: 4000, heroStars: 0, motes: 0, absorptionPlanes: 1, obliqueSheets: 0, bloom: false, dpr: 1.25, field: 1024 },
 };
 
 export function pickQuality(): Quality {
@@ -242,6 +246,14 @@ export class GalaxyEngine {
     return p;
   }
 
+  /** Uniform `uField` holding a static field baked at full strength, or null to shade it live. */
+  private field(frag: string, uniforms: Record<string, THREE.IUniform>, half: number, size: number) {
+    if (!canBake(this.renderer)) return null;
+    const baked = bakeField(this.renderer, frag, { ...uniforms, ...this.toneUniforms() }, half, size);
+    this.disposables.push(baked);
+    return { uField: { value: baked.texture } };
+  }
+
   private build(tier: (typeof TIERS)[Quality]) {
     // Transparent layers share depth testing (opaque planet spheres populate the Z-buffer first)
     // and paint in strict ascending renderOrder so no layer bleeds through another.
@@ -251,19 +263,23 @@ export class GalaxyEngine {
     this.addFarGalaxies();
 
     // Diffuse disk light: three stacked planes give the disk a little thickness from the side.
-    const glowGeo = new THREE.PlaneGeometry(130, 130, 1, 1);
+    // Both disk fields fade to zero inside these half-widths, so the planes end there.
+    const spiral = { uB: { value: PITCH }, uR0: { value: R0 } };
+    const glowHalf = 60;
+    const glowField = this.field(GLOW_FRAG, { uIntensity: { value: 1 }, ...spiral }, glowHalf, tier.field);
+    const glowGeo = new THREE.PlaneGeometry(glowHalf * 2, glowHalf * 2, 1, 1);
     this.disposables.push(glowGeo);
     const layers = [-0.55, 0, 0.55];
     layers.forEach((y, i) => {
       const m = new THREE.ShaderMaterial({
-        vertexShader: GLOW_VERT,
-        fragmentShader: GLOW_FRAG,
+        vertexShader: glowField ? FIELD_VERT : GLOW_VERT,
+        fragmentShader: glowField ? GLOW_BAKED_FRAG : GLOW_FRAG,
         transparent: true,
         depthWrite: false,
         depthTest: true,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
-        uniforms: { uIntensity: { value: 0 }, uB: { value: PITCH }, uR0: { value: R0 }, ...this.toneUniforms() },
+        uniforms: { uIntensity: { value: 0 }, ...(glowField ?? spiral), ...this.toneUniforms() },
       });
       const weight = Math.exp(-(y * y) / 0.35) / 2.05;
       const mesh = new THREE.Mesh(glowGeo, m);
@@ -286,9 +302,11 @@ export class GalaxyEngine {
       const obliqueGeo = new THREE.PlaneGeometry(112, 112, 1, 1);
       this.disposables.push(obliqueGeo);
       for (let i = 0; i < tier.obliqueSheets; i++) {
+        const seed = { uSeed: { value: i === 0 ? 0.17 : 0.63 } };
+        const sheetField = this.field(OBLIQUE_NEBULA_FRAG, { uIntensity: { value: 1 }, ...seed }, 1, 1024);
         const m = new THREE.ShaderMaterial({
           vertexShader: OBLIQUE_NEBULA_VERT,
-          fragmentShader: OBLIQUE_NEBULA_FRAG,
+          fragmentShader: sheetField ? OBLIQUE_BAKED_FRAG : OBLIQUE_NEBULA_FRAG,
           transparent: true,
           depthWrite: false,
           depthTest: true,
@@ -296,7 +314,7 @@ export class GalaxyEngine {
           blending: THREE.AdditiveBlending,
           uniforms: {
             uIntensity: { value: 0 },
-            uSeed: { value: i === 0 ? 0.17 : 0.63 },
+            ...(sheetField ?? seed),
             ...this.toneUniforms(),
           },
         });
@@ -349,19 +367,21 @@ export class GalaxyEngine {
     this.shaderMaterials.push(coreMat);
 
     // Dark absorption dust planes silhouette far-side starlight into depth.
-    const absorptionGeo = new THREE.PlaneGeometry(130, 130, 1, 1);
+    const dustHalf = 42;
+    const dustField = this.field(ABSORPTION_DUST_FRAG, { uOpacity: { value: 1 }, ...spiral }, dustHalf, tier.field);
+    const absorptionGeo = new THREE.PlaneGeometry(dustHalf * 2, dustHalf * 2, 1, 1);
     this.disposables.push(absorptionGeo);
     const absorptionY = tier.absorptionPlanes > 1 ? [-0.14, 0.14] : [0];
     absorptionY.forEach((y, i) => {
       const m = new THREE.ShaderMaterial({
-        vertexShader: GLOW_VERT,
-        fragmentShader: ABSORPTION_DUST_FRAG,
+        vertexShader: dustField ? FIELD_VERT : GLOW_VERT,
+        fragmentShader: dustField ? ABSORPTION_BAKED_FRAG : ABSORPTION_DUST_FRAG,
         transparent: true,
         depthWrite: false,
         depthTest: true,
         side: THREE.DoubleSide,
         blending: THREE.NormalBlending,
-        uniforms: { uOpacity: { value: 0 }, uB: { value: PITCH }, uR0: { value: R0 }, ...this.toneUniforms() },
+        uniforms: { uOpacity: { value: 0 }, ...(dustField ?? spiral), ...this.toneUniforms() },
       });
       const weight = tier.absorptionPlanes > 1 ? 0.44 : 0.62;
       const mesh = new THREE.Mesh(absorptionGeo, m);
