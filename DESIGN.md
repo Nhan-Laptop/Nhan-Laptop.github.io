@@ -191,7 +191,7 @@ Depth is expressed through **telescopic glass translucency** and subtle top-edge
 ### Glass & Shadow Vocabulary
 - **Observatory Glass (`.glass`)**: `linear-gradient(168deg, rgb(14 18 34 / 0.80) 0%, rgb(6 9 18 / 0.88) 100%)`, `1px solid var(--color-line)`, `backdrop-filter: blur(14px) saturate(135%)`, `inset 0 1px 0 rgb(255 255 255 / 0.09)`, `0 20px 56px -20px rgb(0 0 0 / 0.72)`.
 - **Instrument Pill (`.hud-pill`)**: `rgb(6 9 19 / 0.82)`, `1px solid var(--color-line)`, `backdrop-filter: blur(12px) saturate(130%)`.
-- **Header Glass (`.lg-surface`, `.lg-capsule`)**: `--color-glass`, `blur(14px) saturate(135%)`, `inset 0 1px 0` highlight and a masked `1px` specular rim, monochrome and bright on two opposite corners. Below `768px` there is no backdrop blur anywhere in the header or on the pet controls; the fill rises to `~0.95` instead.
+- **Header Glass (`.lg-surface`, `.lg-capsule`)**: `--color-glass`, `blur(14px) saturate(135%)`, `inset 0 1px 0` highlight and a masked `1px` specular rim, monochrome and bright on two opposite corners. Below `768px` there is no backdrop blur anywhere in the header or on the pet controls; the bar fill rises to `0.98` and buttons to `0.95` instead.
 - **Refracting Glass (nav capsule, `>= 1024px`, Chromium)**: the same tint over an SVG displacement filter that bends the page at the capsule's edge. Only the nav and its lens carry an SVG filter. Other browsers get Header Glass.
 - **Feathered Local Scrim (`.cosmic-scrim`)**: Radial dark-void mist behind standalone copy over the galaxy (`rgb(2 3 9 / 0.84)` center fading smoothly to `transparent`), zero hard box edges.
 
