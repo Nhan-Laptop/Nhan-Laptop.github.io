@@ -5,6 +5,7 @@
 @import './prose.css';
 @import './code.css';
 @import './pet.css';
+@import './liquid.css';
 
 @font-face {
   font-family: 'TightSans Fallback';
@@ -44,6 +45,8 @@
   --color-dim: #959eb8;
   --color-line: rgb(224 232 255 / 0.12);
   --color-line-strong: rgb(224 232 255 / 0.24);
+  --color-glass: rgb(10 14 28 / 0.78);
+  --color-lens: rgb(255 255 255 / 0.035);
   --color-star: #ffd093;
   --color-nebula: #b0c0ff;
   --color-aurora: #88f2c8;

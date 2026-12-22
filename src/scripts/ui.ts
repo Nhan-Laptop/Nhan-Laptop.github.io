@@ -1,9 +1,4 @@
-/* Site-wide progressive enhancement: header state, mobile menu, lazy ⌘K search, reveals. */
-
-const header = document.querySelector<HTMLElement>('[data-header]');
-const onScroll = () => header?.toggleAttribute('data-scrolled', window.scrollY > 24);
-addEventListener('scroll', onScroll, { passive: true });
-requestAnimationFrame(onScroll);
+/* Site-wide progressive enhancement: mobile menu, lazy ⌘K search, reveals. */
 
 /* Mobile menu */
 const toggle = document.querySelector<HTMLButtonElement>('[data-menu-toggle]');
@@ -13,7 +8,6 @@ toggle?.addEventListener('click', () => {
   toggle.setAttribute('aria-expanded', String(open));
   toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
   if (menu) menu.hidden = !open;
-  header?.toggleAttribute('data-scrolled', open || window.scrollY > 24);
 });
 
 /* Reveal on scroll */

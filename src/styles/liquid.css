@@ -1,0 +1,159 @@
+/* ==========================================================================
+   Liquid Glass header: floating capsules (>= 1024px), specular rims, nav lens
+   The material hangs on .lg-surface and .lg-lens. Their ancestors (header, .shell,
+   <nav>) must stay free of backdrop-filter, filter, opacity, mask, clip-path,
+   mix-blend-mode and view-transition-name: any of those cuts the glass off from the page.
+   Standard backdrop-filter goes last: Lightning CSS drops it when a -webkit- twin follows.
+   ========================================================================== */
+
+.lg-surface,
+.lg-rest,
+.lg-lens {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+}
+
+.lg-surface,
+.lg-lens {
+  display: none;
+}
+
+/* "You are here": server-rendered inside the current link, behind its label. */
+.lg-rest {
+  inset: 0;
+  z-index: -1;
+  background: rgb(255 255 255 / 0.11);
+}
+
+/* Header buttons (Search, Menu, Pet): glass at every width, blurred from 768px. */
+.lg-capsule {
+  position: relative;
+  border-radius: 9999px;
+  background: rgb(12 16 32 / 0.95);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    color 180ms ease,
+    background-color 180ms ease,
+    transform 200ms var(--ease-out-expo);
+}
+.lg-capsule:active {
+  transform: scale(0.96);
+}
+
+/* Specular rim: bright on two opposite corners, faint on the flanks. */
+.lg-surface::after,
+.lg-capsule::after,
+.lg-lens::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    155deg,
+    rgb(255 255 255 / 0.55),
+    rgb(255 255 255 / 0.14) 28%,
+    rgb(255 255 255 / 0.1) 70%,
+    rgb(255 255 255 / 0.36)
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+@media (min-width: 768px) {
+  .lg-surface,
+  .lg-capsule {
+    background: var(--color-glass);
+    -webkit-backdrop-filter: blur(14px) saturate(135%);
+    backdrop-filter: blur(14px) saturate(135%);
+  }
+}
+.lg-capsule:hover {
+  background: color-mix(in srgb, var(--color-panel-raised) 92%, transparent);
+  color: var(--color-ink);
+}
+
+@media (min-width: 1024px) {
+  .lg-surface {
+    display: block;
+    inset: 0;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.09),
+      0 12px 32px -10px rgb(0 0 0 / 0.6);
+  }
+  .lg-capsule {
+    min-width: 52px;
+    height: 52px;
+  }
+  .lg-rest {
+    view-transition-name: nav-pill;
+  }
+
+  .lg-nav {
+    touch-action: pan-y;
+    user-select: none;
+  }
+  .lg-nav a {
+    -webkit-user-drag: none;
+  }
+  .lg-nav a:focus-visible {
+    outline-offset: 2px;
+  }
+  .lg-nav[data-refract] > .lg-surface {
+    -webkit-backdrop-filter: url(#lg-nav-filter);
+    backdrop-filter: url(#lg-nav-filter);
+  }
+
+  /* The lens sits above the labels so it can magnify them. Rendered only while in use. */
+  .lg-nav[data-lens] > .lg-lens {
+    display: block;
+  }
+  .lg-lens {
+    left: 0;
+    background: var(--color-lens);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.18),
+      0 10px 26px -10px rgb(0 0 0 / 0.7);
+  }
+  .lg-nav[data-refract] > .lg-lens {
+    -webkit-backdrop-filter: url(#lg-lens-filter);
+    backdrop-filter: url(#lg-lens-filter);
+  }
+  /* A hover fill under the lens would pull the labels below 4.5:1. */
+  .lg-nav[data-lens] a {
+    background: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-capsule:active {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  [data-header],
+  .lg-surface,
+  .lg-capsule {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .lg-surface,
+  .lg-capsule {
+    background: var(--color-panel);
+  }
+  @media (max-width: 1023px) {
+    [data-header] {
+      background: var(--color-void);
+    }
+  }
+}

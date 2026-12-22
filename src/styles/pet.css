@@ -359,6 +359,7 @@
   }
 }
 
+/* Material and rim come from .lg-capsule (liquid.css). */
 [data-pet-header-trigger] {
   display: inline-flex;
   align-items: center;
@@ -369,24 +370,8 @@
   min-width: 44px;
   min-height: 44px;
   padding: 0;
-  border: 1px solid var(--color-line-strong);
-  border-radius: 9999px;
-  background: rgb(12 16 32 / 0.8);
   color: var(--color-ink);
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  -webkit-backdrop-filter: blur(14px) saturate(135%);
-  backdrop-filter: blur(14px) saturate(135%);
-  transition:
-    color 180ms ease,
-    border-color 180ms ease,
-    background-color 180ms ease;
-}
-
-[data-pet-header-trigger]:hover {
-  border-color: var(--color-line-strong);
-  background: rgb(18 23 44 / 0.9);
-  color: var(--color-ink);
 }
 
 [data-pet-popover] {
@@ -413,12 +398,6 @@
 @media (max-width: 767px) {
   [data-pet-popover] {
     background: linear-gradient(168deg, rgb(14 18 34 / 0.94) 0%, rgb(6 9 18 / 0.96) 100%);
-  }
-  [data-pet-header-trigger] {
-    background: rgb(12 16 32 / 0.95);
-  }
-  [data-pet-popover],
-  [data-pet-header-trigger] {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }

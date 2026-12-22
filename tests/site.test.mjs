@@ -214,12 +214,35 @@ const backdrop = (body) => body.match(/(?:^|;)backdrop-filter:([^;]+)/)?.[1];
 
 test('pet controls keep their backdrop blur in the built CSS, and lose it on phones', async () => {
   const rules = await builtRules();
-  for (const selector of ['[data-pet-popover]', '[data-pet-header-trigger]']) {
-    const values = rules
+  const blurs = (selector) =>
+    rules
       .filter((r) => r.selector.split(',').includes(selector) && /backdrop-filter/.test(r.body))
       .map((r) => [r.media, backdrop(r.body)]);
-    assert.ok(values.some(([media, v]) => !media && v?.includes('blur(14px)')), `${selector} blur: ${JSON.stringify(values)}`);
-    assert.ok(values.some(([media, v]) => /767px|768px/.test(media) && v === 'none'), `${selector} phone: ${JSON.stringify(values)}`);
+  const popover = blurs('[data-pet-popover]');
+  assert.ok(popover.some(([media, v]) => !media && v?.includes('blur(14px)')), `popover blur: ${JSON.stringify(popover)}`);
+  assert.ok(popover.some(([media, v]) => /767px|768px/.test(media) && v === 'none'), `popover on phones: ${JSON.stringify(popover)}`);
+  // The header trigger takes its material from .lg-capsule, which only blurs from 768px.
+  const trigger = blurs('.lg-capsule').filter(([, v]) => v !== 'none');
+  assert.ok(trigger.length === 1 && trigger[0][1]?.includes('blur(14px)') && /768px/.test(trigger[0][0]), `trigger: ${JSON.stringify(trigger)}`);
+});
+
+test('the header glass survives the build, and the rest pill marks exactly the current item', async () => {
+  const rules = await builtRules();
+  for (const [selector, value] of [
+    ['.lg-surface', 'blur(14px)'],
+    ['.lg-nav[data-refract]>.lg-surface', 'lg-nav-filter'],
+    ['.lg-nav[data-refract]>.lg-lens', 'lg-lens-filter'],
+  ]) {
+    assert.ok(rules.some((r) => r.selector.split(',').includes(selector) && backdrop(r.body)?.includes(value)), `${selector} -> ${value}`);
+  }
+
+  for (const file of await walk(dist, '.html')) {
+    const html = await fs.readFile(file, 'utf8');
+    const nav = html.match(/<nav aria-label="Primary"[\s\S]*?<\/nav>/)?.[0];
+    assert.ok(nav, `${rel(file, dist)}: primary nav`);
+    const hasCurrent = !['index.html', '404.html'].includes(rel(file, dist));
+    assert.equal((html.match(/class="lg-rest"/g) || []).length, hasCurrent ? 1 : 0, `${rel(file, dist)}: rest pills`);
+    assert.equal(/aria-current="page"[^>]*>\s*<span class="lg-rest"/.test(nav), hasCurrent, `${rel(file, dist)}: pill inside the current link`);
   }
 });
 

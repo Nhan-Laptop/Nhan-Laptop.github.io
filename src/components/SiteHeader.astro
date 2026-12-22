@@ -14,14 +14,15 @@ import { url } from '../lib/site';
 
 <header
   data-header
-  class="fixed inset-x-0 top-0 z-50 border-b border-line bg-void/78 backdrop-blur-md transition-[background-color,border-color,backdrop-filter] duration-500 lg:border-b-0 lg:bg-transparent lg:backdrop-blur-none data-[scrolled]:lg:border-b data-[scrolled]:lg:border-line data-[scrolled]:lg:bg-void/85 data-[scrolled]:lg:backdrop-blur-lg"
+  class="fixed inset-x-0 top-0 z-50 max-lg:border-b max-lg:border-line max-lg:bg-void/95 md:max-lg:bg-void/78 md:max-lg:backdrop-blur-md lg:pointer-events-none"
 >
-  <div class="shell flex h-[var(--header-h)] items-center justify-between gap-3">
-    <a href={url('/')} class="group flex min-h-11 items-center gap-3 rounded-full pr-2 text-[15px] font-medium">
+  <div class="shell flex h-[var(--header-h)] items-center justify-between gap-3 lg:*:pointer-events-auto">
+    <a href={url('/')} class="group relative flex min-h-11 items-center gap-3 rounded-full pr-2 text-[15px] font-medium lg:h-[52px] lg:pl-2 lg:pr-5">
+      <span class="lg-surface" aria-hidden="true"></span>
       <span class="relative grid size-9 place-items-center overflow-hidden rounded-full ring-1 ring-line-strong shadow-[0_4px_14px_rgb(0_0_0/0.5)]">
         <img src={url('/self-avatar.webp')} alt="" width="36" height="36" decoding="async" class="size-full object-cover" />
       </span>
-      <span class="flex flex-col leading-tight">
+      <span class="relative flex flex-col leading-tight">
         <span class="text-ink">nhan</span>{' '}
         <span class="font-mono text-xs text-mist transition-colors group-hover:text-ink">security log</span>
       </span>
@@ -30,26 +31,30 @@ import { url } from '../lib/site';
 
     <nav
       aria-label="Primary"
-      class="hidden items-center gap-1 md:flex lg:rounded-full lg:border lg:border-line-strong/80 lg:bg-panel/80 lg:p-1 lg:shadow-[inset_0_1px_0_rgb(255_255_255/0.09),0_12px_32px_-10px_rgb(0_0_0/0.6)] lg:backdrop-blur-lg"
+      class="lg-nav relative hidden items-center gap-1 md:flex lg:rounded-full lg:p-1"
     >
+      <span class="lg-surface" aria-hidden="true"></span>
       {
         links.map((l) => (
           <a
             href={l.href}
             aria-current={active === l.key ? 'page' : undefined}
-            class="flex min-h-11 items-center rounded-full px-3 text-sm text-mist transition-colors hover:bg-white/[0.06] hover:text-ink aria-[current=page]:bg-white/[0.11] aria-[current=page]:text-ink lg:px-4"
+            draggable="false"
+            class="relative isolate flex min-h-11 items-center rounded-full px-3 text-sm text-mist transition-colors not-aria-[current=page]:hover:bg-white/[0.06] hover:text-ink aria-[current=page]:text-ink lg:px-4"
           >
+            {active === l.key && <span class="lg-rest" aria-hidden="true" />}
             {l.label}
           </a>
         ))
       }
+      <span class="lg-lens" aria-hidden="true"></span>
     </nav>
 
     <div class="flex items-center gap-2">
       <button
         type="button"
         data-pet-header-trigger
-        class="size-11"
+        class="lg-capsule"
         aria-expanded="false"
         aria-controls="pet-popover"
         aria-label="Open pet animation controls"
@@ -60,7 +65,7 @@ import { url } from '../lib/site';
       <button
         type="button"
         data-cmdk-open
-        class="flex min-h-11 min-w-11 items-center justify-center gap-3 rounded-full border border-line-strong/80 bg-panel/80 px-3 text-sm text-mist shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] backdrop-blur-md transition-colors hover:border-line-strong hover:bg-panel-raised/90 hover:text-ink sm:justify-start sm:pl-3.5 sm:pr-2.5"
+        class="lg-capsule flex min-h-11 min-w-11 items-center justify-center gap-3 px-3 text-sm text-mist sm:justify-start sm:pl-[15px] sm:pr-[11px]"
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+K /"
       >
@@ -73,7 +78,7 @@ import { url } from '../lib/site';
         data-menu-toggle
         aria-expanded="false"
         aria-controls="mobile-menu"
-        class="grid size-11 place-items-center rounded-full border border-line-strong/80 bg-panel/80 text-ink backdrop-blur-md md:hidden"
+        class="lg-capsule grid size-11 place-items-center text-ink md:hidden"
         aria-label="Open menu"
       >
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h16M4 16h16"></path></svg>
@@ -93,4 +98,27 @@ import { url } from '../lib/site';
       <a href="https://github.com/Nhan-Laptop" class="rounded-2xl px-4 py-3.5 text-lg text-mist" rel="noopener">GitHub ↗</a>
     </div>
   </nav>
+
+  {/* Refraction for the nav capsule and its lens; liquid.ts draws the maps. Zero-size, not display:none, or some engines drop it. */}
+  <svg width="0" height="0" class="absolute" aria-hidden="true">
+    <filter id="lg-nav-filter" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" x="0" y="0">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="2" result="soft"></feGaussianBlur>
+      <feImage result="map" x="0" y="0" preserveAspectRatio="none"></feImage>
+      <feDisplacementMap in="soft" in2="map" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap>
+      <feColorMatrix type="saturate" values="1.4"></feColorMatrix>
+    </filter>
+    <filter id="lg-lens-filter" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" x="0" y="0">
+      <feImage result="map" x="0" y="0" preserveAspectRatio="none"></feImage>
+      {/* Dispersion: one pass per colour channel, each bent a little less than the last. */}
+      <feDisplacementMap in="SourceGraphic" in2="map" xChannelSelector="R" yChannelSelector="G" data-ca="1"></feDisplacementMap>
+      <feColorMatrix type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"></feColorMatrix>
+      <feDisplacementMap in="SourceGraphic" in2="map" xChannelSelector="R" yChannelSelector="G" data-ca="0.9"></feDisplacementMap>
+      <feColorMatrix type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="g"></feColorMatrix>
+      <feDisplacementMap in="SourceGraphic" in2="map" xChannelSelector="R" yChannelSelector="G" data-ca="0.8"></feDisplacementMap>
+      <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="b"></feColorMatrix>
+      <feBlend mode="screen" in="r" in2="g" result="rg"></feBlend>
+      <feBlend mode="screen" in="rg" in2="b"></feBlend>
+      <feGaussianBlur stdDeviation="0.35"></feGaussianBlur>
+    </filter>
+  </svg>
 </header>
