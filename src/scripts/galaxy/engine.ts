@@ -178,7 +178,7 @@ export class GalaxyEngine {
   private readonly camUpTmp = new THREE.Vector3(0, 1, 0);
   private readonly sizeTmp = new THREE.Vector2();
   private readonly planetCtx: PlanetUpdateContext = {
-    time: 0, dt: 0, fade: 0, camOriginDist: 0, focusAmt: 0, exposure: 0.95, applyToneMap: 0, reducedMotion: false,
+    time: 0, dt: 0, fade: 0, camOriginDist: 0, focusAmt: 0, exposure: 0.95, applyToneMap: 0, pixelRatio: 1, reducedMotion: false,
   };
   private readonly explorerCtx: ExplorerUpdateContext = {
     time: 0, dt: 0, fade: 0, cameraPosition: new THREE.Vector3(), cameraUp: new THREE.Vector3(0, 1, 0),
@@ -1049,6 +1049,7 @@ export class GalaxyEngine {
     this.planetCtx.focusAmt = this.focusAmt;
     this.planetCtx.exposure = exposure;
     this.planetCtx.applyToneMap = applyToneMap;
+    this.planetCtx.pixelRatio = this.dpr;
     this.planetCtx.reducedMotion = reduced;
     this.planetSystem.update(this.planetCtx);
     this.camUpTmp.set(0, 1, 0).applyQuaternion(this.camera.quaternion).normalize();

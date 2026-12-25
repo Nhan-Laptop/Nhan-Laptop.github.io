@@ -107,9 +107,37 @@ const SCOUT_ORBIT: Omit<Satellite, 'size'> = {
 };
 
 const METEOR_DURATION = 0.75;
-const ORBIT_STROKE = 'rgba(176, 192, 255, 0.14)';
 const TAIL_RGB = '176, 192, 255';
 const HEAD_RGB = '255, 241, 210';
+
+interface OrbitFleck {
+  lag: number;
+  rOff: number;
+  yOff: number;
+  r: number;
+  warm: boolean;
+  alpha: number;
+  wake: boolean;
+}
+
+function buildOrbitFlecks(): OrbitFleck[] {
+  const rand = makeRng(0xD057A1);
+  const flecks: OrbitFleck[] = [];
+  for (let i = 0; i < 42; i++) {
+    const wake = i < 28;
+    const u = wake ? Math.pow(rand(), 1.45) : rand();
+    flecks.push({
+      lag: wake ? 0.10 + u * 1.75 : u * TAU,
+      rOff: (rand() + rand() - 1) * 0.08,
+      yOff: (rand() + rand() - 1) * 2.4,
+      r: rand() < 0.14 ? 1.15 : 0.65 + rand() * 0.35,
+      warm: rand() < 0.38,
+      alpha: wake ? (0.48 * Math.pow(1 - u, 1.5)) : (0.10 + rand() * 0.10),
+      wake,
+    });
+  }
+  return flecks;
+}
 
 const wrap = (v: number, span: number) => ((v % span) + span) % span;
 
@@ -260,6 +288,7 @@ export function initMobileSky(canvas: HTMLCanvasElement, options: MobileSkyOptio
   canvas.hidden = false;
   const reduced = !!options.reduced;
   const stars = buildStars();
+  const orbitFlecks = buildOrbitFlecks();
   const deepMistA = buildMobileMistSprite({ width: 160, height: 220, seed: 17, angleRad: 0.32, kind: 'deep' });
   const deepMistB = buildMobileMistSprite({ width: 148, height: 204, seed: 41, angleRad: -0.26, kind: 'deep' });
   const veilMist = buildMobileMistSprite({ width: 144, height: 196, seed: 73, angleRad: 0.22, kind: 'veil' });
@@ -357,26 +386,33 @@ export function initMobileSky(canvas: HTMLCanvasElement, options: MobileSkyOptio
       ctx.fill();
     }
 
-    // Accent 1: Hairline orbit arc + Armillary Scout around Aurelia (replaces prior Aurelia orb).
+    // Accent 1: Keplerian dust wake + Armillary Scout around Aurelia (replaces rigid wireframe ellipse).
     {
       const cx = SCOUT_ORBIT.cx * width;
       const cy = SCOUT_ORBIT.cy * height - scroll * SCOUT_ORBIT.par;
       const rx = SCOUT_ORBIT.rx * width;
       const ry = SCOUT_ORBIT.ry * width;
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(SCOUT_ORBIT.tilt);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, rx, ry, 0, 0, TAU);
-      ctx.strokeStyle = ORBIT_STROKE;
-      ctx.lineWidth = 0.8;
-      ctx.stroke();
-      ctx.restore();
       const ang = t * SCOUT_ORBIT.speed + SCOUT_ORBIT.phase;
-      const ex = Math.cos(ang) * rx;
-      const ey = Math.sin(ang) * ry;
       const ct = Math.cos(SCOUT_ORBIT.tilt);
       const st = Math.sin(SCOUT_ORBIT.tilt);
+      for (const f of orbitFlecks) {
+        const fa = f.wake ? ang - f.lag : f.lag + t * SCOUT_ORBIT.speed * (1 - f.rOff * 1.5);
+        const fr = 1 + f.rOff;
+        const fx0 = Math.cos(fa) * rx * fr;
+        const fy0 = Math.sin(fa) * ry * fr + f.yOff;
+        const fx = cx + fx0 * ct - fy0 * st;
+        const fy = cy + fx0 * st + fy0 * ct;
+        // Softly dim flecks passing behind Aurelia's shadow side
+        const backDim = Math.sin(fa) < -0.25 ? 0.35 : 1;
+        ctx.fillStyle = f.warm
+          ? `rgba(255, 208, 147, ${(f.alpha * backDim).toFixed(3)})`
+          : `rgba(176, 192, 255, ${(f.alpha * backDim).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, f.r, 0, TAU);
+        ctx.fill();
+      }
+      const ex = Math.cos(ang) * rx;
+      const ey = Math.sin(ang) * ry;
       const px = cx + ex * ct - ey * st;
       const py = cy + ex * st + ey * ct;
       const tx = -Math.sin(ang) * rx * SCOUT_ORBIT.speed;

@@ -18,6 +18,7 @@ export interface PlanetUpdateContext {
   focusAmt: number;
   exposure: number;
   applyToneMap: number;
+  pixelRatio: number;
   reducedMotion: boolean;
 }
 
@@ -64,16 +65,86 @@ const SHARD_VERT = /* glsl */ `attribute vec4 aOrbit;attribute vec4 aMeta;unifor
 
 const SHARD_FRAG = /* glsl */ `varying vec3 vP;varying vec3 vN;varying float vTint;uniform vec3 uLight;uniform float uPlanetR;uniform float uFade;${TONE_MAP_CHUNK}void main(){vec3 N=normalize(vN);vec3 L=normalize(uLight);float ndl=dot(N,L);float dif=max(ndl,.0);float tca=-dot(vP,L);float d=sqrt(max(dot(vP,vP)-tca*tca,.0));float sh=tca>.0?1.-smoothstep(uPlanetR*.94,uPlanetR*1.04,d):.0;vec3 icy=vec3(.46,.58,.88);vec3 amber=vec3(.86,.62,.36);vec3 alb=mix(icy,amber,vTint);vec3 col=alb*(.04+.92*dif);col*=1.-.90*sh;gl_FragColor=vec4(applyLowTierOutput(col*uFade),1.);}`;
 
-const ARC_VERT = /* glsl */ `void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
-const ARC_FRAG = /* glsl */ `uniform vec3 uColor;uniform float uOpacity;uniform float uVisibility;uniform float uFade;void main(){gl_FragColor=vec4(uColor,uOpacity*uVisibility*uFade);}`;
+const MOON_WAKE_VERT = /* glsl */ `
+attribute vec4 aOrbit;
+attribute vec4 aMeta;
+uniform float uTime;
+uniform float uPixelRatio;
+varying vec3 vP;
+varying vec3 vWP;
+varying float vTint;
+varying float vAlpha;
+void main(){
+  float r=position.x;
+  float yOff=position.y;
+  float incl=position.z;
+  float ang;
+  float wakeFade=1.;
+  if(aOrbit.w>.001){
+    // Moon dust wake: streams backward along 80-110 deg behind moon with Keplerian differential shear
+    float lag=mod(aOrbit.z+uTime*aMeta.w,aOrbit.w);
+    float u=lag/aOrbit.w;
+    ang=aOrbit.x+uTime*aOrbit.y-lag;
+    wakeFade=smoothstep(.02,.12,u)*pow(max(1.-u,.0),1.85);
+  }else{
+    // Sparse ambient orbital plane dust orbiting at pure Keplerian omega ~ r^(-1.5)
+    ang=aOrbit.x+uTime*aOrbit.z;
+  }
+  float ca=cos(ang),sa=sin(ang);
+  float lx=r*ca;
+  float lz=r*sa;
+  float ci=cos(incl),si=sin(incl);
+  vec3 p=vec3(lx,yOff*ci-lz*si,yOff*si+lz*ci);
+  vP=p;
+  vec4 wp=modelMatrix*vec4(p,1.);
+  vWP=wp.xyz;
+  vTint=aMeta.y;
+  vAlpha=aMeta.z*wakeFade;
+  vec4 mv=viewMatrix*wp;
+  gl_Position=projectionMatrix*mv;
+  float distScale=clamp(72./max(-mv.z,12.),.72,1.38);
+  gl_PointSize=aMeta.x*uPixelRatio*distScale;
+}`;
+
+const MOON_WAKE_FRAG = /* glsl */ `
+varying vec3 vP;
+varying vec3 vWP;
+varying float vTint;
+varying float vAlpha;
+uniform vec3 uLight;
+uniform float uPlanetR;
+uniform float uVisibility;
+uniform float uFade;
+${TONE_MAP_CHUNK}
+void main(){
+  vec2 c=gl_PointCoord-.5;
+  float r2=dot(c,c);
+  if(r2>.25)discard;
+  float disc=exp(-r2*14.5)*smoothstep(.25,.05,r2);
+  // Ray-sphere shadow from host planet + combined key & galactic-core (0,0,0) illumination
+  vec3 L=normalize(uLight);
+  float tca=-dot(vP,L);
+  float d=sqrt(max(dot(vP,vP)-tca*tca,.0));
+  float sh=tca>.0?1.-smoothstep(uPlanetR*.94,uPlanetR*1.05,d):.0;
+  vec3 dirP=normalize(vP);
+  vec3 coreL=normalize(-vWP);
+  float keyPhase=.64+.36*max(dot(dirP,L),.0);
+  float corePhase=.74+.26*max(dot(dirP,coreL),.0);
+  float lit=keyPhase*corePhase*(1.-.92*sh);
+  // Mix icy nebula dust (#b0c0ff) with warm golden regolith (#ffd093), linear cap <= 0.22 (below 0.30 bloom)
+  vec3 icy=vec3(.434,.527,1.);
+  vec3 warm=vec3(1.,.631,.292);
+  vec3 col=mix(icy,warm,vTint)*disc*vAlpha*lit*uVisibility*uFade;
+  col=min(col,vec3(.22));
+  if(dot(col,vec3(1.))<=.0005)discard;
+  gl_FragColor=vec4(applyLowTierAdditive(col),1.);
+}`;
 
 const SEGS: Record<Quality, { w: number; h: number; ring: number }> = {
   high: { w: 48, h: 32, ring: 128 },
   medium: { w: 36, h: 24, ring: 96 },
   low: { w: 24, h: 16, ring: 64 },
 };
-
-const ARC_COLOR = new THREE.Color(0x9eb8ff);
 
 const col3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -273,7 +344,6 @@ export function createPlanetSystem(preset: PlanetPreset, quality: Quality): Plan
     light: THREE.Vector3,
     colA: [number, number, number],
     colB: [number, number, number],
-    arc: boolean,
   ) => {
     const tilt = new THREE.Group();
     tilt.rotation.x = inclination;
@@ -291,29 +361,116 @@ export function createPlanetSystem(preset: PlanetPreset, quality: Quality): Plan
     updaters.push((c) => {
       pivot.rotation.y = -(angle + (c.reducedMotion ? 0 : c.time * speed));
     });
-    let arcMat: THREE.ShaderMaterial | undefined;
-    if (arc) {
-      const hw = Math.max(0.032, orbitR * 0.0045);
-      const geo = ringGeo(orbitR - hw, orbitR + hw, 72);
-      disposables.push(geo);
-      arcMat = addMat(ARC_VERT, ARC_FRAG, {
-        transparent: true,
-        depthTest: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        uniforms: {
-          uColor: { value: ARC_COLOR },
-          uOpacity: { value: 0.13 },
-          uVisibility: { value: 1 },
-          uFade: { value: 1 },
-        },
-      });
-      const arcMesh = new THREE.Mesh(geo, arcMat);
-      arcMesh.renderOrder = 5.18;
-      tilt.add(arcMesh);
+    return { mesh: m.mesh, mat: m.mat };
+  };
+
+  interface MoonWakeSpec {
+    orbitR: number;
+    inclination: number;
+    angle: number;
+    speed: number;
+    count: number;
+    warmBias?: number;
+  }
+
+  /** Single-draw-call GPU Keplerian dust wake for all moons around a host planet (0 particles on low tier). */
+  const addMoonDustWake = (
+    parent: THREE.Object3D,
+    planetR: number,
+    light: THREE.Vector3,
+    specs: MoonWakeSpec[],
+    seedBase: number,
+  ) => {
+    if (quality === 'low') return undefined;
+    let total = 0;
+    for (const s of specs) total += s.count;
+    if (total <= 0) return undefined;
+
+    const pos = new Float32Array(total * 3);
+    const orbit = new Float32Array(total * 4);
+    const meta = new Float32Array(total * 4);
+    let seed = seedBase >>> 0;
+    const rand = () => {
+      seed = (seed + 0x6d2b79f5) >>> 0;
+      let t = seed;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const triRand = () => rand() + rand() - 1; // triangular [-1, 1] peaked at 0
+
+    let idx = 0;
+    for (const s of specs) {
+      const wakeCount = Math.round(s.count * 0.68);
+      const warmBias = s.warmBias ?? 0.45;
+      const wakeSpan = (85 + rand() * 25) * (Math.PI / 180); // 85–110 deg behind moon
+      for (let i = 0; i < s.count; i++) {
+        const isWake = i < wakeCount;
+        const p3 = idx * 3;
+        const p4 = idx * 4;
+        const uLag = isWake ? Math.pow(rand(), 1.45) : rand();
+        const radSpread = (0.06 + 0.03 * uLag) * planetR;
+        const r = Math.max(planetR * 1.25, s.orbitR + triRand() * radSpread);
+        const yOff = triRand() * 0.025 * planetR;
+        pos[p3] = r;
+        pos[p3 + 1] = yOff;
+        pos[p3 + 2] = s.inclination;
+
+        const keplerOmega = s.speed * Math.pow(s.orbitR / r, 1.5);
+        if (isWake) {
+          orbit[p4] = s.angle;
+          orbit[p4 + 1] = s.speed;
+          orbit[p4 + 2] = uLag * wakeSpan;
+          orbit[p4 + 3] = wakeSpan;
+        } else {
+          orbit[p4] = rand() * Math.PI * 2;
+          orbit[p4 + 1] = 0;
+          orbit[p4 + 2] = keplerOmega;
+          orbit[p4 + 3] = 0;
+        }
+
+        // Size: mostly 1.2–2.2 px fine dust, ~7% rare 2.6–3.2 px sparkles
+        const sparkle = rand() < 0.07;
+        const sizePx = sparkle ? 2.6 + rand() * 0.6 : 1.2 + Math.pow(rand(), 1.8) * 1.0;
+        const tint = Math.max(0, Math.min(1, warmBias + (rand() - 0.5) * 0.65));
+        const bright = isWake
+          ? (sparkle ? 0.34 : 0.14 + rand() * 0.14)
+          : (sparkle ? 0.14 : 0.045 + rand() * 0.055);
+        const shear = 0.035 + Math.abs(keplerOmega - s.speed) * 1.4;
+        meta[p4] = sizePx;
+        meta[p4 + 1] = tint;
+        meta[p4 + 2] = bright;
+        meta[p4 + 3] = shear;
+        idx++;
+      }
     }
-    return { mesh: m.mesh, mat: m.mat, arcMat };
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aOrbit', new THREE.BufferAttribute(orbit, 4));
+    geo.setAttribute('aMeta', new THREE.BufferAttribute(meta, 4));
+    disposables.push(geo);
+
+    const mat = addMat(MOON_WAKE_VERT, MOON_WAKE_FRAG, {
+      transparent: true,
+      depthTest: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uTime: { value: 0 },
+        uPixelRatio: { value: 1 },
+        uLight: { value: light },
+        uPlanetR: { value: planetR },
+        uVisibility: { value: 1 },
+        uFade: { value: 1 },
+        ...tone(),
+      },
+    });
+    const pts = new THREE.Points(geo, mat);
+    pts.frustumCulled = false;
+    pts.renderOrder = 5.25;
+    parent.add(pts);
+    return mat;
   };
 
   const addShardBelt = (parent: THREE.Object3D, R: number, light: THREE.Vector3, count: number) => {
@@ -391,14 +548,19 @@ export function createPlanetSystem(preset: PlanetPreset, quality: Quality): Plan
       });
       addAtmo(g, R, lightW, 0.24, [0.82, 0.54, 0.24], [0.08, 0.10, 0.28]);
       addRing(g, R, rin, rout, light, [0.54, 0.43, 0.30], [0.34, 0.36, 0.48]);
-      const arc = quality !== 'low';
-      addOrbitingMoon(g, parentPos, R, 0.44, 2.38 * R, 0.06, 0.42, 0.44, lightW, [0.10, 0.12, 0.17], [0.56, 0.57, 0.64], arc);
+      addOrbitingMoon(g, parentPos, R, 0.44, 2.38 * R, 0.06, 0.42, 0.44, lightW, [0.10, 0.12, 0.17], [0.56, 0.57, 0.64]);
+      const aureliaWakes: MoonWakeSpec[] = [
+        { orbitR: 2.38 * R, inclination: 0.06, angle: 0.42, speed: 0.44, count: quality === 'high' ? 560 : 390, warmBias: 0.35 },
+      ];
       if (quality !== 'low') {
-        addOrbitingMoon(g, parentPos, R, 0.56, 2.95 * R, 0.24, 2.45, 0.25, lightW, [0.16, 0.12, 0.08], [0.68, 0.60, 0.46], true);
+        addOrbitingMoon(g, parentPos, R, 0.56, 2.95 * R, 0.24, 2.45, 0.25, lightW, [0.16, 0.12, 0.08], [0.68, 0.60, 0.46]);
+        aureliaWakes.push({ orbitR: 2.95 * R, inclination: 0.24, angle: 2.45, speed: 0.25, count: quality === 'high' ? 490 : 330, warmBias: 0.62 });
       }
       if (quality === 'high') {
-        addOrbitingMoon(g, parentPos, R, 0.34, 3.48 * R, -0.18, 4.85, 0.185, lightW, [0.10, 0.14, 0.24], [0.54, 0.64, 0.82], false);
+        addOrbitingMoon(g, parentPos, R, 0.34, 3.48 * R, -0.18, 4.85, 0.185, lightW, [0.10, 0.14, 0.24], [0.54, 0.64, 0.82]);
+        aureliaWakes.push({ orbitR: 3.48 * R, inclination: -0.18, angle: 4.85, speed: 0.185, count: 330, warmBias: 0.22 });
       }
+      addMoonDustWake(g, R, light, aureliaWakes, 0xA01E11);
       addShardBelt(g, R, light, quality === 'high' ? 200 : quality === 'medium' ? 80 : 0);
       updaters.push(() => g.getWorldPosition(parentPos));
     }
@@ -420,7 +582,10 @@ export function createPlanetSystem(preset: PlanetPreset, quality: Quality): Plan
       });
       addAtmo(g, R, lightW, 0.22, [0.32, 0.72, 0.62], [0.12, 0.18, 0.44]);
       if (quality !== 'low') {
-        addOrbitingMoon(g, parentPos, R, 0.30, 2.25 * R, 0.14, 2.30, 0.36, lightW, [0.08, 0.12, 0.20], [0.52, 0.62, 0.72], false);
+        addOrbitingMoon(g, parentPos, R, 0.30, 2.25 * R, 0.14, 2.30, 0.36, lightW, [0.08, 0.12, 0.20], [0.52, 0.62, 0.72]);
+        addMoonDustWake(g, R, local, [
+          { orbitR: 2.25 * R, inclination: 0.14, angle: 2.30, speed: 0.36, count: quality === 'high' ? 300 : 160, warmBias: 0.18 },
+        ], 0x5E59E2);
       }
       updaters.push(() => {
         coreDir.copy(g.position).multiplyScalar(-1).normalize();
@@ -441,7 +606,10 @@ export function createPlanetSystem(preset: PlanetPreset, quality: Quality): Plan
       addSphere(g, R, CINDER_FRAG, { uLight: { value: light }, uTime: { value: 0 }, uSpin: { value: 0.20 } });
       addAtmo(g, R, lightW, 0.24, [0.85, 0.52, 0.30], [0.16, 0.08, 0.10]);
       if (quality === 'high') {
-        addOrbitingMoon(g, parentPos, R, 0.24, 2.15 * R, 0.28, 1.10, 0.46, lightW, [0.10, 0.08, 0.06], [0.56, 0.44, 0.30], false);
+        addOrbitingMoon(g, parentPos, R, 0.24, 2.15 * R, 0.28, 1.10, 0.46, lightW, [0.10, 0.08, 0.06], [0.56, 0.44, 0.30]);
+        addMoonDustWake(g, R, light, [
+          { orbitR: 2.15 * R, inclination: 0.28, angle: 1.10, speed: 0.46, count: 240, warmBias: 0.76 },
+        ], 0xC10DE2);
       }
       updaters.push(() => g.getWorldPosition(parentPos));
     }
@@ -501,8 +669,11 @@ export function createPlanetSystem(preset: PlanetPreset, quality: Quality): Plan
     const atmo = addAtmo(g, R, lightW, 0.24, [0.48, 0.56, 0.92], [0.10, 0.10, 0.32]);
     const ring = addRing(g, R, rin, rout, light, [0.46, 0.44, 0.78], [0.26, 0.24, 0.60]);
     const haloMoon = quality !== 'low'
-      ? addOrbitingMoon(g, parentPos, R, 0.52, 2.65 * R, 0.18, 0.90, 0.32, lightW, [0.10, 0.12, 0.20], [0.52, 0.50, 0.74], true)
+      ? addOrbitingMoon(g, parentPos, R, 0.52, 2.65 * R, 0.18, 0.90, 0.32, lightW, [0.10, 0.12, 0.20], [0.52, 0.50, 0.74])
       : undefined;
+    const haloWakeMat = addMoonDustWake(g, R, light, [
+      { orbitR: 2.65 * R, inclination: 0.18, angle: 0.90, speed: 0.32, count: quality === 'high' ? 520 : 280, warmBias: 0.24 },
+    ], 0x4A1001);
     updaters.push((c) => {
       const vis = 1 + (0.15 - 1) * smooth(clamp01(c.focusAmt));
       haloVis = vis;
@@ -511,6 +682,7 @@ export function createPlanetSystem(preset: PlanetPreset, quality: Quality): Plan
       sph.mat.uniforms.uVisibility.value = vis;
       ring.mat.uniforms.uVisibility.value = vis;
       atmo.mat.uniforms.uVisibility.value = vis;
+      if (haloWakeMat) haloWakeMat.uniforms.uVisibility.value = vis;
       const fade = vis < 0.98;
       if (sph.mat.transparent !== fade) {
         sph.mat.transparent = fade;
@@ -524,7 +696,6 @@ export function createPlanetSystem(preset: PlanetPreset, quality: Quality): Plan
           haloMoon.mat.depthWrite = !fade;
         }
         haloMoon.mesh.renderOrder = fade ? 5.12 : 0.52;
-        if (haloMoon.arcMat) haloMoon.arcMat.uniforms.uVisibility.value = vis;
       }
     });
     updaters.push(() => g.getWorldPosition(parentPos));
@@ -555,6 +726,7 @@ export function createPlanetSystem(preset: PlanetPreset, quality: Quality): Plan
         if (m.uniforms.uExposure) m.uniforms.uExposure.value = ctx.exposure;
         if (m.uniforms.uFade) m.uniforms.uFade.value = ctx.fade;
         if (m.uniforms.uTime) m.uniforms.uTime.value = t;
+        if (m.uniforms.uPixelRatio) m.uniforms.uPixelRatio.value = ctx.pixelRatio;
       }
     },
     dispose() {
