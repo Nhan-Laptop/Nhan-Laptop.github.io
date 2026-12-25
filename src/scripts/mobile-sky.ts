@@ -1,7 +1,8 @@
-/* Lightweight Canvas 2D ethereal starlight overlay for the mobile homepage.
- * Pairs with public/galaxy-poster.webp: ~110 tinted stars, soft halos on the brightest,
- * two faint drifting nebula wisps, a recurring shooting star, and two tiny orbiting
- * satellites with hairline orbit rings. No Three.js, no layout reads in the draw loop. */
+/* Lightweight Canvas 2D ethereal starlight + procedural silk mist overlay for the mobile homepage.
+ * Pairs with public/galaxy-poster-mobile.webp: pre-rendered offscreen silk mist sprites, ~110 tinted
+ * stars, soft halos on the brightest, a recurring shooting star, and two tiny orbiting satellites
+ * with hairline orbit rings. No Three.js, no layout reads in the draw loop. */
+import { buildMobileMistSprite } from './mist-core';
 
 export interface MobileSkyOptions {
   reduced?: boolean;
@@ -19,13 +20,18 @@ interface Star {
   halo: boolean;
 }
 
-interface Wisp {
-  rgb: string;
-  x: number;
-  y: number;
-  radius: number;
+interface MistLayer {
+  canvas: HTMLCanvasElement;
+  cx: number;
+  cy: number;
+  scaleW: number;
+  alpha: number;
+  swayX: number;
+  swayY: number;
+  speedX: number;
+  speedY: number;
   phase: number;
-  drift: number;
+  par: number;
 }
 
 interface Satellite {
@@ -95,11 +101,6 @@ function buildStars(): Star[] {
   return stars;
 }
 
-const WISPS: Wisp[] = [
-  { rgb: '176, 192, 255', x: 0.26, y: 0.3, radius: 0.68, phase: 0.4, drift: 0.05 },
-  { rgb: '255, 208, 147', x: 0.76, y: 0.62, radius: 0.56, phase: 2.2, drift: -0.04 },
-];
-
 const SATELLITES: Satellite[] = [
   // Portrait Aurelia (0.72w, 0.52h) — pearl satellite, slow prograde orbit.
   { cx: 0.72, cy: 0.52, rx: 0.15, ry: 0.048, tilt: -0.32, speed: 0.42, phase: 0.62, par: 0.035, size: 12 },
@@ -141,6 +142,17 @@ export function initMobileSky(canvas: HTMLCanvasElement, options: MobileSkyOptio
   canvas.hidden = false;
   const reduced = !!options.reduced;
   const stars = buildStars();
+  const deepMistA = buildMobileMistSprite({ width: 160, height: 220, seed: 17, angleRad: 0.32, kind: 'deep' });
+  const deepMistB = buildMobileMistSprite({ width: 148, height: 204, seed: 41, angleRad: -0.26, kind: 'deep' });
+  const veilMist = buildMobileMistSprite({ width: 144, height: 196, seed: 73, angleRad: 0.22, kind: 'veil' });
+  const mistLayers: MistLayer[] = [
+    // Upper/mid indigo-violet gossamer bridge over the flat top void
+    { canvas: deepMistA, cx: 0.42, cy: 0.24, scaleW: 1.56, alpha: 0.66, swayX: 0.045, swayY: 0.024, speedX: 0.075, speedY: 0.055, phase: 0.6, par: 0.022 },
+    // Lower-left/mid-right counter-drifting velvet silk layer
+    { canvas: deepMistB, cx: 0.62, cy: 0.52, scaleW: 1.46, alpha: 0.52, swayX: 0.038, swayY: 0.022, speedX: -0.062, speedY: 0.048, phase: 2.3, par: 0.034 },
+    // Ultra-thin foreground periwinkle/aurora/gold wispy threads
+    { canvas: veilMist, cx: 0.48, cy: 0.36, scaleW: 1.38, alpha: 0.34, swayX: 0.055, swayY: 0.028, speedX: 0.092, speedY: -0.068, phase: 1.4, par: 0.050 },
+  ];
   const satAurelia = makeGlowSprite('255, 241, 210', '255, 208, 147');
   const satVesper = makeGlowSprite('190, 255, 228', '136, 242, 200');
   const meteorHead = reduced ? null : makeGlowSprite(HEAD_RGB, '255, 208, 147');
@@ -186,20 +198,24 @@ export function initMobileSky(canvas: HTMLCanvasElement, options: MobileSkyOptio
     if (!reduced) prevMs = ms;
     ctx.clearRect(0, 0, width, height);
 
-    for (const wisp of WISPS) {
-      const parallax = wrap(scroll * 0.04, height * 0.5) - height * 0.25;
-      const cx = (wisp.x + Math.sin(t * wisp.drift + wisp.phase) * 0.08) * width;
-      const cy = (wisp.y + Math.cos(t * wisp.drift * 0.8 + wisp.phase) * 0.06) * height - parallax;
-      const radius = wisp.radius * Math.max(width, height);
-      const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-      grad.addColorStop(0, `rgba(${wisp.rgb}, 0.11)`);
-      grad.addColorStop(0.5, `rgba(${wisp.rgb}, 0.04)`);
-      grad.addColorStop(1, `rgba(${wisp.rgb}, 0)`);
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius, 0, TAU);
-      ctx.fill();
+    // Pre-rendered procedural gossamer silk mist layers (0 per-frame gradient allocations).
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.globalCompositeOperation = 'screen';
+    for (const m of mistLayers) {
+      const drawW = width * m.scaleW;
+      const drawH = drawW * (m.canvas.height / m.canvas.width);
+      const sx = reduced ? 0 : Math.sin(t * m.speedX + m.phase) * width * m.swayX;
+      const sy = reduced ? 0 : Math.cos(t * m.speedY + m.phase) * height * m.swayY;
+      // Bounded vertical parallax avoids hard wrap seams
+      const py = Math.max(-height * 0.14, Math.min(height * 0.14, -scroll * m.par));
+      const dx = m.cx * width - drawW * 0.5 + sx;
+      const dy = m.cy * height - drawH * 0.5 + sy + py;
+      ctx.globalAlpha = m.alpha;
+      ctx.drawImage(m.canvas, dx, dy, drawW, drawH);
     }
+    ctx.restore();
 
     const spanY = height + 24;
     for (const s of stars) {
@@ -373,6 +389,9 @@ export function initMobileSky(canvas: HTMLCanvasElement, options: MobileSkyOptio
     removeEventListener('resize', onResize);
     document.removeEventListener('visibilitychange', onVisibility);
     ctx.clearRect(0, 0, width, height);
+    deepMistA.width = deepMistA.height = 0;
+    deepMistB.width = deepMistB.height = 0;
+    veilMist.width = veilMist.height = 0;
     satAurelia.width = satAurelia.height = 0;
     satVesper.width = satVesper.height = 0;
     if (meteorHead) meteorHead.width = meteorHead.height = 0;

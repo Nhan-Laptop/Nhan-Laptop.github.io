@@ -2,11 +2,17 @@
  * galaxy space. Evaluating them per pixel per frame was ~3/4 of the GPU cost, so each field is
  * rendered once into a half-float texture and only sampled while the camera moves. */
 import * as THREE from 'three';
-import { BAKE_VERT } from './shaders';
+import { BAKE_VERT, MIST_LUT_FRAG } from './shaders';
 
 export interface BakedField {
   texture: THREE.Texture;
   dispose(): void;
+}
+
+export interface BakeOptions {
+  wrap?: THREE.Wrapping;
+  mipmaps?: boolean;
+  type?: THREE.TextureDataType;
 }
 
 /** Half-float targets are needed for the HDR range; without them callers keep the live shader. */
@@ -21,14 +27,20 @@ export function bakeField(
   uniforms: Record<string, THREE.IUniform>,
   half: number,
   size: number,
+  opts: BakeOptions = {},
 ): BakedField {
+  const wrap = opts.wrap ?? THREE.ClampToEdgeWrapping;
+  const mipmaps = opts.mipmaps ?? true;
+  const type = opts.type ?? THREE.HalfFloatType;
   const target = new THREE.WebGLRenderTarget(size, size, {
-    type: THREE.HalfFloatType,
+    type,
     format: THREE.RGBAFormat,
-    minFilter: THREE.LinearMipmapLinearFilter,
+    wrapS: wrap,
+    wrapT: wrap,
+    minFilter: mipmaps ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
-    generateMipmaps: true,
-    anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
+    generateMipmaps: mipmaps,
+    anisotropy: mipmaps ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1,
     depthBuffer: false,
   });
   const geometry = new THREE.PlaneGeometry(2, 2);
@@ -70,4 +82,13 @@ export function bakeField(
       material.dispose();
     },
   };
+}
+
+/** Bake a seamless periodic 256² mist+curl LUT once (0.5 MiB RGBA16F, falls back to RGBA8). */
+export function bakeMistLut(renderer: THREE.WebGLRenderer, size = 256): BakedField {
+  return bakeField(renderer, MIST_LUT_FRAG, {}, 1, size, {
+    wrap: THREE.RepeatWrapping,
+    mipmaps: false,
+    type: canBake(renderer) ? THREE.HalfFloatType : THREE.UnsignedByteType,
+  });
 }

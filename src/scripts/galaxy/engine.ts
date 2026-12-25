@@ -4,7 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { generateDust, generateHeroStars, generateMotes, generateNebulae, generateSky, generateStars, MOTE_BOX_SIZE, PITCH, R0, rng, type PointCloud } from './model';
-import { bakeField, canBake } from './bake';
+import { bakeField, bakeMistLut, canBake } from './bake';
 import { createPlanetSystem, type PlanetPreset, type PlanetSystem, type PlanetUpdateContext } from './planets';
 import {
   ABSORPTION_DUST_FRAG, CORE_FRAG, CORE_VERT, DUST_FRAG, DUST_VERT, FAR_GALAXY_FRAG, FAR_GALAXY_VERT,
@@ -12,7 +12,12 @@ import {
   OBLIQUE_NEBULA_FRAG, OBLIQUE_NEBULA_VERT, SHOOTING_STAR_FRAG, SHOOTING_STAR_VERT,
   STAR_FRAG, STAR_VERT, COMET_FRAG, COMET_VERT,
   ABSORPTION_BAKED_FRAG, FIELD_VERT, GLOW_BAKED_FRAG, OBLIQUE_BAKED_FRAG,
+  MIST_DEEP_FRAG, MIST_DEEP_VERT, MIST_IGN_DITHER_GLSL, MIST_VEIL_FRAG, MIST_VEIL_VERT,
 } from './shaders';
+import {
+  createMutableMistKey, interpolateMistKey, MIST_HERO_PHASE, MIST_HOME_KEYS, MIST_PORTRAIT_KEY,
+  MIST_UNIVERSE_KEY, type MistKey,
+} from '../mist-core';
 
 /** A camera pose orbiting `target`. Angles in radians; `shift` slides the galaxy sideways (fraction of width). */
 export interface Pose {
@@ -27,6 +32,8 @@ export interface Pose {
 
 export type Quality = 'high' | 'medium' | 'low';
 
+export type MistPreset = 'home' | 'universe' | 'portrait' | 'none';
+
 export interface GalaxyOptions {
   poses: Pose[];
   quality?: Quality | 'auto';
@@ -36,6 +43,7 @@ export interface GalaxyOptions {
   zoom?: boolean;
   spin?: number; // rad/s of galactic rotation
   planets?: PlanetPreset; // default: 'home'
+  mist?: MistPreset; // default: 'home'
   shootingStar?: boolean; // default: true (auto-disabled on low/reduced/poster)
   onFrame?: (engine: GalaxyEngine) => void;
   /** Keep the last frame readable (poster capture). */
@@ -85,6 +93,18 @@ function lerpAngle(a: number, b: number, t: number) {
   return a + d * t;
 }
 
+function createDitheredOutputPass(): OutputPass {
+  const pass = new OutputPass();
+  const src = pass.material.fragmentShader;
+  const end = src.lastIndexOf('}');
+  if (end > 0) {
+    // Static triangular-PDF IGN dither (±0.75/255) right after ACESFilmicToneMapping + sRGBTransferOETF.
+    pass.material.fragmentShader = `${src.slice(0, end)}\n${MIST_IGN_DITHER_GLSL}\n}`;
+    pass.material.needsUpdate = true;
+  }
+  return pass;
+}
+
 export class GalaxyEngine {
   readonly canvas: HTMLCanvasElement;
   readonly scene = new THREE.Scene();
@@ -100,6 +120,18 @@ export class GalaxyEngine {
   private disposables: { dispose(): void }[] = [];
   private planetSystem: PlanetSystem;
   private moteMat?: THREE.ShaderMaterial;
+  private mistDeepMat?: THREE.ShaderMaterial;
+  private mistVeilMat?: THREE.ShaderMaterial;
+  private readonly mistKey = createMutableMistKey();
+  private readonly mistOrigin = new THREE.Vector3(0, 0, 0);
+  private readonly mistProjTmp = new THREE.Vector3();
+  private mistPointerX = 0;
+  private mistPointerY = 0;
+  private mistPrevShown = 0;
+  private mistVel = 0;
+  private mistScrollDrift = 0;
+  private mistCamAz = 0;
+  private mistCamEl = 0;
   private shootSlots: { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; active: boolean; elapsed: number; duration: number }[] = [];
   private readonly shootRng = rng(137);
   private shootWait = 1.6;
@@ -177,6 +209,7 @@ export class GalaxyEngine {
     this.galaxy.rotation.y = 0.6;
 
     this.build(this.tier);
+    this.buildMist();
     this.planetSystem = createPlanetSystem(opts.planets ?? 'home', this.quality);
     this.scene.add(this.planetSystem.group);
     this.buildShootingStars();
@@ -187,7 +220,7 @@ export class GalaxyEngine {
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.56, 0.38, 0.3);
       this.composer.addPass(this.bloom);
-      this.composer.addPass(new OutputPass());
+      this.composer.addPass(createDitheredOutputPass());
     }
     this.resize();
     this.bind();
@@ -446,6 +479,176 @@ export class GalaxyEngine {
     }
   }
 
+  private buildMist() {
+    const preset: MistPreset = this.opts.mist ?? 'home';
+    if (preset === 'none') return;
+    const lut = bakeMistLut(this.renderer, 256);
+    this.disposables.push(lut);
+    const quadGeo = new THREE.PlaneGeometry(2, 2);
+    this.disposables.push(quadGeo);
+    const init = preset === 'universe' ? MIST_UNIVERSE_KEY : preset === 'portrait' ? MIST_PORTRAIT_KEY : MIST_HOME_KEYS[0];
+
+    const sharedUniforms = () => ({
+      uMistLut: { value: lut.texture },
+      uTime: { value: MIST_HERO_PHASE },
+      uFade: { value: 0 },
+      uAspect: { value: 1.6 },
+      uScale: { value: init.scale },
+      uWarp: { value: init.warp },
+      uGuardAmt: { value: init.guardAmt },
+      uFlow: { value: new THREE.Vector2(init.flowX, init.flowY) },
+      uPan: { value: new THREE.Vector2(0, 0) },
+      uCoreUv: { value: new THREE.Vector2(0.72, 0.5) },
+      uGuard: { value: new THREE.Vector4(...init.guard) },
+      uColMid: { value: new THREE.Color(...init.colMid) },
+      uColRim: { value: new THREE.Color(...init.colRim) },
+      uColAccent: { value: new THREE.Color(...init.colAccent) },
+      ...this.toneUniforms(),
+    });
+
+    // Deep Silk backdrop: clip-space quad at z=0.99999 (behind r=700 sky stars & opaque planets).
+    // On high/med uses AdditiveBlending; on low uses NormalBlending with ACES-matched output.
+    const deepMat = new THREE.ShaderMaterial({
+      vertexShader: MIST_DEEP_VERT,
+      fragmentShader: MIST_DEEP_FRAG,
+      transparent: true,
+      depthTest: true,
+      depthWrite: false,
+      blending: this.tier.bloom ? THREE.AdditiveBlending : THREE.NormalBlending,
+      uniforms: {
+        ...sharedUniforms(),
+        uStrength: { value: init.deepStrength },
+        uAccentAmt: { value: init.accentAmt },
+        uCoreScatter: { value: init.coreScatter },
+        uCenterDip: { value: new THREE.Vector2(...init.centerDip) },
+        uMaskX: { value: new THREE.Vector2(...init.maskX) },
+        uMaskY: { value: new THREE.Vector2(...init.maskY) },
+        uColShadow: { value: new THREE.Color(...init.colShadow) },
+      },
+    });
+    const deepMesh = new THREE.Mesh(quadGeo, deepMat);
+    deepMesh.frustumCulled = false;
+    deepMesh.renderOrder = -0.5;
+    this.scene.add(deepMesh);
+    this.mistDeepMat = deepMat;
+    this.disposables.push(deepMat);
+    this.shaderMaterials.push(deepMat);
+
+    // Foreground Gossamer Veil: high/medium homepage/portrait only (off on low tier & /universe.html).
+    if (this.tier.bloom && preset !== 'universe') {
+      const veilMat = new THREE.ShaderMaterial({
+        vertexShader: MIST_VEIL_VERT,
+        fragmentShader: MIST_VEIL_FRAG,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: {
+          ...sharedUniforms(),
+          uStrength: { value: init.veilStrength },
+          uViewH: { value: 900 },
+        },
+      });
+      const veilMesh = new THREE.Mesh(quadGeo, veilMat);
+      veilMesh.frustumCulled = false;
+      veilMesh.renderOrder = 6.2;
+      this.scene.add(veilMesh);
+      this.mistVeilMat = veilMat;
+      this.disposables.push(veilMat);
+      this.shaderMaterials.push(veilMat);
+    }
+  }
+
+  private updateMist(dt: number, fadeIn: number, reduced: boolean) {
+    const deep = this.mistDeepMat;
+    if (!deep) return;
+    const preset: MistPreset = this.opts.mist ?? 'home';
+    const aspect = this.viewWidth / Math.max(1, this.viewHeight);
+    let key: MistKey;
+    if (preset === 'universe') {
+      key = MIST_UNIVERSE_KEY;
+    } else if (preset === 'portrait') {
+      key = MIST_PORTRAIT_KEY;
+    } else {
+      key = interpolateMistKey(MIST_HOME_KEYS, this.shown, this.mistKey);
+    }
+
+    const mistTime = MIST_HERO_PHASE + (reduced ? 0 : this.time);
+
+    // Heavily damped atmospheric pointer & scroll-velocity parallax (zero DOM reads)
+    if (reduced) {
+      this.mistPointerX = 0;
+      this.mistPointerY = 0;
+      this.mistVel = 0;
+      this.mistScrollDrift = 0;
+    } else {
+      const pk = 1 - Math.exp(-dt * 1.35);
+      this.mistPointerX += (this.pointer.sx - this.mistPointerX) * pk;
+      this.mistPointerY += (this.pointer.sy - this.mistPointerY) * pk;
+      const rawVel = dt > 0 ? Math.max(-2.2, Math.min(2.2, (this.shown - this.mistPrevShown) / dt)) : 0;
+      const targetVel = Math.abs(rawVel) < 0.02 ? 0 : rawVel;
+      this.mistVel += (targetVel - this.mistVel) * (1 - Math.exp(-dt * 3.0));
+      this.mistScrollDrift += this.mistVel * dt * 0.045;
+    }
+    this.mistPrevShown = this.shown;
+
+    // Projected galaxy core UV (y flipped to WebGL bottom-up)
+    const proj = this.project(this.mistOrigin, this.mistProjTmp);
+    const coreU = Math.max(-0.35, Math.min(1.35, proj.x / Math.max(1, this.viewWidth)));
+    const coreV = Math.max(-0.35, Math.min(1.35, 1 - proj.y / Math.max(1, this.viewHeight)));
+
+    // Gentle 3D camera-angle sky drift + damped pointer/scroll separation
+    const camPanX = this.mistCamAz * 0.075;
+    const camPanY = -this.mistCamEl * 0.065;
+    const velAbs = Math.min(2, Math.abs(this.mistVel));
+
+    const writeShared = (u: Record<string, THREE.IUniform>, strength: number, warpBoost: number, panX: number, panY: number) => {
+      u.uTime.value = mistTime;
+      u.uFade.value = fadeIn;
+      u.uAspect.value = aspect;
+      u.uStrength.value = strength;
+      u.uScale.value = key.scale;
+      u.uWarp.value = key.warp * (1 + warpBoost * velAbs);
+      u.uGuardAmt.value = key.guardAmt;
+      u.uFlow.value.set(key.flowX, key.flowY);
+      u.uPan.value.set(panX, panY);
+      u.uCoreUv.value.set(coreU, coreV);
+      u.uGuard.value.set(key.guard[0], key.guard[1], key.guard[2], key.guard[3]);
+      u.uColMid.value.setRGB(key.colMid[0], key.colMid[1], key.colMid[2]);
+      u.uColRim.value.setRGB(key.colRim[0], key.colRim[1], key.colRim[2]);
+      u.uColAccent.value.setRGB(key.colAccent[0], key.colAccent[1], key.colAccent[2]);
+    };
+
+    const u = deep.uniforms;
+    writeShared(
+      u,
+      key.deepStrength,
+      0.08,
+      camPanX - this.mistPointerX * 0.016 - this.mistScrollDrift * 0.35,
+      camPanY + this.mistPointerY * 0.012 + this.mistScrollDrift * 0.55,
+    );
+    u.uAccentAmt.value = key.accentAmt;
+    u.uCoreScatter.value = key.coreScatter;
+    u.uCenterDip.value.set(key.centerDip[0], key.centerDip[1]);
+    u.uMaskX.value.set(key.maskX[0], key.maskX[1]);
+    u.uMaskY.value.set(key.maskY[0], key.maskY[1]);
+    u.uColShadow.value.setRGB(key.colShadow[0], key.colShadow[1], key.colShadow[2]);
+
+    const veil = this.mistVeilMat;
+    if (veil) {
+      const vu = veil.uniforms;
+      // 2.4x stronger pointer/scroll parallax separation for volumetric fore/back depth
+      writeShared(
+        vu,
+        key.veilStrength,
+        0.12,
+        camPanX * 1.45 - this.mistPointerX * 0.042 - this.mistScrollDrift * 0.85,
+        camPanY * 1.45 + this.mistPointerY * 0.032 + this.mistScrollDrift * 1.25,
+      );
+      vu.uViewH.value = this.viewHeight;
+    }
+  }
+
   private eventsEnabled() {
     return this.opts.shootingStar !== false && !this.opts.reducedMotion && !this.opts.preserveDrawingBuffer && this.quality !== 'low';
   }
@@ -668,6 +871,8 @@ export class GalaxyEngine {
     dist *= 1 + Math.sin(tw * 0.17 + 0.8) * 0.018 * breathScale;
     const az = lerpAngle(a.azimuth, b.azimuth, t) + this.drag.az + this.pointer.sx * 0.105 + breathAz;
     const el = Math.max(-1.45, Math.min(1.5, lerp(a.elevation, b.elevation, t) + this.drag.el - this.pointer.sy * 0.062 + breathEl));
+    this.mistCamAz = az;
+    this.mistCamEl = el;
     const fov = lerp(a.fov ?? 50, b.fov ?? 50, t);
     const shift = lerp(a.shift ?? 0, b.shift ?? 0, t);
     const explicitSy = lerp(a.shiftY ?? 0, b.shiftY ?? 0, t);
@@ -787,6 +992,7 @@ export class GalaxyEngine {
       m.uniforms.uExposure.value = exposure;
     }
     if (this.moteMat) this.moteMat.uniforms.uCamPos.value.copy(this.camera.position);
+    this.updateMist(dt, fadeIn, reduced);
     this.updateShootingStars(dt);
     this.updateComet(dt);
     this.planetCtx.time = this.time;
@@ -980,6 +1186,8 @@ export class GalaxyEngine {
     this.scene.remove(this.planetSystem.group);
     this.planetSystem.dispose();
     this.moteMat = undefined;
+    this.mistDeepMat = undefined;
+    this.mistVeilMat = undefined;
     this.disposables.forEach((d) => d.dispose());
     this.renderer.dispose();
   }

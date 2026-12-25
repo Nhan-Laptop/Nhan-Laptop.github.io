@@ -226,6 +226,7 @@ if (!webglAvailable()) {
       zoom: !reduced,
       spin: 0.015,
       planets: 'universe',
+      mist: 'universe',
       shootingStar: false,
       onFrame: (e) => renderMarkers(e),
     });
