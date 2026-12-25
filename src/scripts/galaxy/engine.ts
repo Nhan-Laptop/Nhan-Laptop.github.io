@@ -6,6 +6,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { generateDust, generateHeroStars, generateMotes, generateNebulae, generateSky, generateStars, MOTE_BOX_SIZE, PITCH, R0, rng, type PointCloud } from './model';
 import { bakeField, bakeMistLut, canBake } from './bake';
 import { createPlanetSystem, type PlanetPreset, type PlanetSystem, type PlanetUpdateContext } from './planets';
+import { createExplorerSystem, type ExplorerPreset, type ExplorerSystem, type ExplorerUpdateContext } from './explorers';
 import {
   ABSORPTION_DUST_FRAG, CORE_FRAG, CORE_VERT, DUST_FRAG, DUST_VERT, FAR_GALAXY_FRAG, FAR_GALAXY_VERT,
   GLOW_FRAG, GLOW_VERT, HERO_STAR_FRAG, HERO_STAR_VERT, MOTE_FRAG, MOTE_VERT, NEBULA_FRAG,
@@ -33,6 +34,7 @@ export interface Pose {
 export type Quality = 'high' | 'medium' | 'low';
 
 export type MistPreset = 'home' | 'universe' | 'portrait' | 'none';
+export type { ExplorerPreset };
 
 export interface GalaxyOptions {
   poses: Pose[];
@@ -43,6 +45,7 @@ export interface GalaxyOptions {
   zoom?: boolean;
   spin?: number; // rad/s of galactic rotation
   planets?: PlanetPreset; // default: 'home'
+  explorers?: ExplorerPreset; // default: matches planets
   mist?: MistPreset; // default: 'home'
   shootingStar?: boolean; // default: true (auto-disabled on low/reduced/poster)
   onFrame?: (engine: GalaxyEngine) => void;
@@ -119,6 +122,7 @@ export class GalaxyEngine {
   private shaderMaterials: THREE.ShaderMaterial[] = [];
   private disposables: { dispose(): void }[] = [];
   private planetSystem: PlanetSystem;
+  private explorerSystem: ExplorerSystem;
   private moteMat?: THREE.ShaderMaterial;
   private mistDeepMat?: THREE.ShaderMaterial;
   private mistVeilMat?: THREE.ShaderMaterial;
@@ -171,9 +175,14 @@ export class GalaxyEngine {
   private readonly focusTmp = new THREE.Vector3();
   private readonly projTmp = new THREE.Vector3();
   private readonly camDirTmp = new THREE.Vector3();
+  private readonly camUpTmp = new THREE.Vector3(0, 1, 0);
   private readonly sizeTmp = new THREE.Vector2();
   private readonly planetCtx: PlanetUpdateContext = {
     time: 0, dt: 0, fade: 0, camOriginDist: 0, focusAmt: 0, exposure: 0.95, applyToneMap: 0, reducedMotion: false,
+  };
+  private readonly explorerCtx: ExplorerUpdateContext = {
+    time: 0, dt: 0, fade: 0, cameraPosition: new THREE.Vector3(), cameraUp: new THREE.Vector3(0, 1, 0),
+    focusAmt: 0, exposure: 0.95, applyToneMap: 0, reducedMotion: false,
   };
 
   /** Continuous index into `poses` (e.g. 1.5 = halfway between pose 1 and 2). */
@@ -215,6 +224,13 @@ export class GalaxyEngine {
     this.buildMist();
     this.planetSystem = createPlanetSystem(opts.planets ?? 'home', this.quality);
     this.scene.add(this.planetSystem.group);
+    const explorerPreset: ExplorerPreset = opts.explorers ?? (opts.planets ?? 'home');
+    this.explorerSystem = createExplorerSystem(
+      explorerPreset,
+      this.quality,
+      (id, out) => this.planetSystem.getBodyState(id, out),
+    );
+    this.scene.add(this.explorerSystem.group);
     this.buildShootingStars();
     this.buildComet();
     if (this.tier.bloom) {
@@ -1035,6 +1051,17 @@ export class GalaxyEngine {
     this.planetCtx.applyToneMap = applyToneMap;
     this.planetCtx.reducedMotion = reduced;
     this.planetSystem.update(this.planetCtx);
+    this.camUpTmp.set(0, 1, 0).applyQuaternion(this.camera.quaternion).normalize();
+    this.explorerCtx.time = this.time;
+    this.explorerCtx.dt = dt;
+    this.explorerCtx.fade = fadeIn;
+    this.explorerCtx.cameraPosition.copy(this.camera.position);
+    this.explorerCtx.cameraUp.copy(this.camUpTmp);
+    this.explorerCtx.focusAmt = this.focusAmt;
+    this.explorerCtx.exposure = exposure;
+    this.explorerCtx.applyToneMap = applyToneMap;
+    this.explorerCtx.reducedMotion = reduced;
+    this.explorerSystem.update(this.explorerCtx);
     if (this.composer) this.composer.render(dt);
     else this.renderer.render(this.scene, this.camera);
 
@@ -1214,6 +1241,8 @@ export class GalaxyEngine {
     }
     this.cometMat = null;
     this.scene.remove(this.camera);
+    this.scene.remove(this.explorerSystem.group);
+    this.explorerSystem.dispose();
     this.scene.remove(this.planetSystem.group);
     this.planetSystem.dispose();
     this.moteMat = undefined;

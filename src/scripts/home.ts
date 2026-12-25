@@ -120,6 +120,7 @@ async function bootWebGL() {
       interactive: true,
       spin: 0.040,
       planets: 'home',
+      explorers: portraitPoster ? 'none' : 'home',
       mist: portraitPoster ? 'portrait' : 'home',
       shootingStar: !posterMode,
       onFrame: (e) => {

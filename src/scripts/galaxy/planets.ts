@@ -3,6 +3,12 @@ import { TONE_MAP_CHUNK } from './shaders';
 import type { Quality } from './engine';
 
 export type PlanetPreset = 'home' | 'universe' | 'none';
+export type PlanetAnchorId = 'aurelia' | 'vesper' | 'cinder' | 'halo_uni';
+
+export interface PlanetBodyState {
+  radius: number;
+  visibility: number;
+}
 
 export interface PlanetUpdateContext {
   time: number;
@@ -17,6 +23,7 @@ export interface PlanetUpdateContext {
 
 export interface PlanetSystem {
   readonly group: THREE.Group;
+  getBodyState(id: PlanetAnchorId, outPos: THREE.Vector3): PlanetBodyState | null;
   update(ctx: PlanetUpdateContext): void;
   dispose(): void;
 }
@@ -136,9 +143,12 @@ export function createPlanetSystem(preset: PlanetPreset, quality: Quality): Plan
     omega: number;
   }[] = [];
   const instanced: THREE.InstancedMesh[] = [];
+  const anchors: Partial<Record<PlanetAnchorId, { g: THREE.Group; state: PlanetBodyState; getVis: () => number }>> = {};
+  let haloVis = 1;
   if (preset === 'none') {
     return {
       group,
+      getBodyState: () => null,
       update() {},
       dispose() {
         group.removeFromParent();
@@ -360,6 +370,7 @@ export function createPlanetSystem(preset: PlanetPreset, quality: Quality): Plan
       const R = 3.55;
       const tilt: [number, number, number] = [-0.05, 0, 0.314];
       const { g, invQ } = makeBody([21.77, 40.65, 33.88], [2.2, 2.2, 2.4], 0.16, tilt);
+      anchors.aurelia = { g, state: { radius: R, visibility: 1 }, getVis: () => 1 };
       const lightW = v3(-0.6324, -0.3093, 0.7102).normalize();
       const light = lightW.clone().applyQuaternion(invQ);
       const rin = 1.34 * R;
@@ -396,6 +407,7 @@ export function createPlanetSystem(preset: PlanetPreset, quality: Quality): Plan
     {
       const R = 2.2;
       const { g, invQ } = makeBody([9.9, 41.3, 14.53], [2.0, 1.8, 2.0], 0.17, [0.22, 0, -0.24]);
+      anchors.vesper = { g, state: { radius: R, visibility: 1 }, getVis: () => 1 };
       const coreDir = g.position.clone().multiplyScalar(-1).normalize();
       const local = coreDir.clone().applyQuaternion(invQ);
       const lightW = coreDir.clone();
@@ -422,6 +434,7 @@ export function createPlanetSystem(preset: PlanetPreset, quality: Quality): Plan
     {
       const R = 1.6;
       const { g, invQ } = makeBody([26.42, 8.86, 2.61], [1.1, 1.1, 1.2], 0.19, [0.15, 0, 0.28]);
+      anchors.cinder = { g, state: { radius: R, visibility: 1 }, getVis: () => 1 };
       const lightW = v3(-0.7031, -0.4311, 0.5655).normalize();
       const light = lightW.clone().applyQuaternion(invQ);
       const parentPos = v3();
@@ -466,6 +479,7 @@ export function createPlanetSystem(preset: PlanetPreset, quality: Quality): Plan
     // Halo_Uni — universe-only sentinel ringed ice giant in upper-right open sky.
     const R = 4.3;
     const { g, invQ } = makeBody([48.27, 9.85, -37.85], [3.8, 2.6, 3.2], 0.14, [-0.08, 0.25, 0.30]);
+    anchors.halo_uni = { g, state: { radius: R, visibility: 1 }, getVis: () => haloVis };
     const lightW = v3(-0.6956, -0.3654, 0.6186).normalize();
     const light = lightW.clone().applyQuaternion(invQ);
     const rin = 1.42 * R;
@@ -491,6 +505,7 @@ export function createPlanetSystem(preset: PlanetPreset, quality: Quality): Plan
       : undefined;
     updaters.push((c) => {
       const vis = 1 + (0.15 - 1) * smooth(clamp01(c.focusAmt));
+      haloVis = vis;
       g.visible = vis > 0.005;
       if (!g.visible) return;
       sph.mat.uniforms.uVisibility.value = vis;
@@ -517,6 +532,13 @@ export function createPlanetSystem(preset: PlanetPreset, quality: Quality): Plan
 
   return {
     group,
+    getBodyState(id, outPos) {
+      const entry = anchors[id];
+      if (!entry) return null;
+      outPos.copy(entry.g.position);
+      entry.state.visibility = entry.getVis();
+      return entry.state;
+    },
     update(ctx) {
       const t = ctx.reducedMotion ? 0 : ctx.time;
       for (const b of bodies) {

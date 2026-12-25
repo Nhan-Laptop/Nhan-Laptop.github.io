@@ -101,12 +101,10 @@ function buildStars(): Star[] {
   return stars;
 }
 
-const SATELLITES: Satellite[] = [
-  // Portrait Aurelia (0.72w, 0.52h) — pearl satellite, slow prograde orbit.
-  { cx: 0.72, cy: 0.52, rx: 0.15, ry: 0.048, tilt: -0.32, speed: 0.42, phase: 0.62, par: 0.035, size: 12 },
-  // Portrait Vesper (0.59w, 0.37h) — mint satellite, counter-rotating whisper orbit.
-  { cx: 0.59, cy: 0.37, rx: 0.08, ry: 0.032, tilt: 0.42, speed: -0.34, phase: 2.15, par: 0.055, size: 10 },
-];
+const SCOUT_ORBIT: Omit<Satellite, 'size'> = {
+  // Portrait Aurelia (0.72w, 0.52h) — Armillary Scout orbital patrol.
+  cx: 0.72, cy: 0.52, rx: 0.15, ry: 0.048, tilt: -0.32, speed: 0.42, phase: 0.62, par: 0.035,
+};
 
 const METEOR_DURATION = 0.75;
 const ORBIT_STROKE = 'rgba(176, 192, 255, 0.14)';
@@ -114,6 +112,126 @@ const TAIL_RGB = '176, 192, 255';
 const HEAD_RGB = '255, 241, 210';
 
 const wrap = (v: number, span: number) => ((v % span) + span) % span;
+
+/** Pre-rendered 44x24 Armillary Scout sprite (dark lens, tilted nebula halo, gold core, tapered tail). */
+function makeScoutSprite(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 44;
+  c.height = 24;
+  const g = c.getContext('2d');
+  if (!g) return c;
+  // Tapered nebula ion tail trailing to -X
+  const tail = g.createLinearGradient(2, 12, 28, 12);
+  tail.addColorStop(0, 'rgba(176, 192, 255, 0)');
+  tail.addColorStop(0.6, 'rgba(176, 192, 255, 0.42)');
+  tail.addColorStop(1, 'rgba(255, 208, 147, 0.72)');
+  g.fillStyle = tail;
+  g.beginPath();
+  g.moveTo(28, 10.4);
+  g.lineTo(2, 12);
+  g.lineTo(28, 13.6);
+  g.closePath();
+  g.fill();
+  // Dark observatory saucer hull (@theme --color-surface #0c1020)
+  g.fillStyle = '#0c1020';
+  g.beginPath();
+  g.ellipse(30, 12, 6.4, 2.8, 0, 0, TAU);
+  g.fill();
+  g.strokeStyle = 'rgba(176, 192, 255, 0.72)';
+  g.lineWidth = 0.9;
+  g.stroke();
+  // 14°-tilted armillary halo ring
+  g.save();
+  g.translate(30, 12);
+  g.rotate(-0.24);
+  g.strokeStyle = 'rgba(176, 192, 255, 0.88)';
+  g.lineWidth = 1.0;
+  g.beginPath();
+  g.ellipse(0, 0, 9.4, 3.4, 0, 0, TAU);
+  g.stroke();
+  g.restore();
+  // Pinpoint star-gold beacon core
+  g.fillStyle = 'rgba(255, 208, 147, 1.0)';
+  g.beginPath();
+  g.arc(31, 11.4, 1.5, 0, TAU);
+  g.fill();
+  return c;
+}
+
+/** Pre-rendered 32x32 charcoal B-612 moonlet disc using @theme dark surface tokens. */
+function makeB612Sprite(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 32;
+  c.height = 32;
+  const g = c.getContext('2d');
+  if (!g) return c;
+  const body = g.createRadialGradient(13, 12, 2, 16, 16, 13);
+  body.addColorStop(0, '#12172c');
+  body.addColorStop(0.7, '#0c1020');
+  body.addColorStop(1, '#060913');
+  g.fillStyle = body;
+  g.beginPath();
+  g.arc(16, 16, 12.5, 0, TAU);
+  g.fill();
+  g.strokeStyle = 'rgba(176, 192, 255, 0.36)';
+  g.lineWidth = 1;
+  g.stroke();
+  return c;
+}
+
+/** Pre-rendered 18x24 glowing minimalist silhouette ("Chú Cuội / Little Prince") with gold lantern & scarf. */
+function makeWalkerSprite(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 18;
+  c.height = 24;
+  const g = c.getContext('2d');
+  if (!g) return c;
+  // Trailing nebula -> rose scarf
+  g.strokeStyle = 'rgba(176, 192, 255, 0.72)';
+  g.lineWidth = 1.5;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(8, 11.5);
+  g.quadraticCurveTo(4.5, 10.5, 2, 12.6);
+  g.stroke();
+  g.fillStyle = 'rgba(255, 166, 192, 0.72)';
+  g.beginPath();
+  g.arc(2, 12.6, 0.9, 0, TAU);
+  g.fill();
+  // Obsidian silhouette body (@theme --color-void #060913) + crisp starlight rim (feet near y=22)
+  g.fillStyle = '#060913';
+  g.strokeStyle = 'rgba(244, 246, 252, 0.78)';
+  g.lineWidth = 0.85;
+  // Coat + legs
+  g.beginPath();
+  g.moveTo(7.4, 11);
+  g.lineTo(10.6, 11);
+  g.lineTo(11.6, 17.5);
+  g.lineTo(10.6, 22);
+  g.lineTo(9.2, 22);
+  g.lineTo(9, 18);
+  g.lineTo(8.2, 22);
+  g.lineTo(6.8, 22);
+  g.lineTo(6.5, 17.5);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  // Helmet head
+  g.beginPath();
+  g.arc(9.1, 8.3, 2.5, 0, TAU);
+  g.fill();
+  g.stroke();
+  // Star-gold lantern glow + core held forward
+  const glow = g.createRadialGradient(13.8, 12.5, 0, 13.8, 12.5, 3.6);
+  glow.addColorStop(0, 'rgba(255, 208, 147, 0.95)');
+  glow.addColorStop(0.5, 'rgba(255, 208, 147, 0.30)');
+  glow.addColorStop(1, 'rgba(255, 208, 147, 0)');
+  g.fillStyle = glow;
+  g.beginPath();
+  g.arc(13.8, 12.5, 3.6, 0, TAU);
+  g.fill();
+  return c;
+}
 
 /** Pre-rendered soft 6px radial halo + bright core; avoids per-frame gradients. */
 function makeGlowSprite(coreRgb: string, haloRgb: string): HTMLCanvasElement {
@@ -153,8 +271,9 @@ export function initMobileSky(canvas: HTMLCanvasElement, options: MobileSkyOptio
     // Ultra-sheer peripheral aurora/periwinkle gossamer thread
     { canvas: veilMist, cx: 0.42, cy: 0.34, scaleW: 1.32, alpha: 0.22, swayX: 0.050, swayY: 0.026, speedX: 0.092, speedY: -0.068, phase: 1.4, par: 0.050 },
   ];
-  const satAurelia = makeGlowSprite('255, 241, 210', '255, 208, 147');
-  const satVesper = makeGlowSprite('190, 255, 228', '136, 242, 200');
+  const scoutSprite = makeScoutSprite();
+  const b612Sprite = makeB612Sprite();
+  const walkerSprite = makeWalkerSprite();
   const meteorHead = reduced ? null : makeGlowSprite(HEAD_RGB, '255, 208, 147');
   const tailFill = `rgba(${TAIL_RGB}, 0.5)`;
   const headStroke = `rgba(${HEAD_RGB}, 0.85)`;
@@ -238,32 +357,78 @@ export function initMobileSky(canvas: HTMLCanvasElement, options: MobileSkyOptio
       ctx.fill();
     }
 
-    // Hairline orbit arcs + two tiny glowing orbiting satellites.
-    for (let i = 0; i < SATELLITES.length; i++) {
-      const sat = SATELLITES[i];
-      const cx = sat.cx * width;
-      const cy = sat.cy * height - scroll * sat.par;
-      const rx = sat.rx * width;
-      const ry = sat.ry * width;
+    // Accent 1: Hairline orbit arc + Armillary Scout around Aurelia (replaces prior Aurelia orb).
+    {
+      const cx = SCOUT_ORBIT.cx * width;
+      const cy = SCOUT_ORBIT.cy * height - scroll * SCOUT_ORBIT.par;
+      const rx = SCOUT_ORBIT.rx * width;
+      const ry = SCOUT_ORBIT.ry * width;
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.rotate(sat.tilt);
+      ctx.rotate(SCOUT_ORBIT.tilt);
       ctx.beginPath();
       ctx.ellipse(0, 0, rx, ry, 0, 0, TAU);
       ctx.strokeStyle = ORBIT_STROKE;
       ctx.lineWidth = 0.8;
       ctx.stroke();
-      const ang = t * sat.speed + sat.phase;
+      ctx.restore();
+      const ang = t * SCOUT_ORBIT.speed + SCOUT_ORBIT.phase;
       const ex = Math.cos(ang) * rx;
       const ey = Math.sin(ang) * ry;
-      const ct = Math.cos(sat.tilt);
-      const st = Math.sin(sat.tilt);
+      const ct = Math.cos(SCOUT_ORBIT.tilt);
+      const st = Math.sin(SCOUT_ORBIT.tilt);
       const px = cx + ex * ct - ey * st;
       const py = cy + ex * st + ey * ct;
+      const tx = -Math.sin(ang) * rx * SCOUT_ORBIT.speed;
+      const ty = Math.cos(ang) * ry * SCOUT_ORBIT.speed;
+      const heading = Math.atan2(tx * st + ty * ct, tx * ct - ty * st);
+      if (!reduced) {
+        const cycle = t % 9.2;
+        if (cycle < 1.2) {
+          const sp = Math.sin((cycle / 1.2) * Math.PI);
+          ctx.save();
+          ctx.globalAlpha = sp * 0.24;
+          ctx.fillStyle = 'rgb(136, 242, 200)';
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          const toX = cx - px;
+          const toY = cy - py;
+          const len = Math.hypot(toX, toY) || 1;
+          const nx = -toY / len;
+          const ny = toX / len;
+          const bx = px + toX * 0.72;
+          const by = py + toY * 0.72;
+          ctx.lineTo(bx + nx * 8, by + ny * 8);
+          ctx.lineTo(bx - nx * 8, by - ny * 8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(heading);
+      ctx.drawImage(scoutSprite, -22, -12, 44, 24);
       ctx.restore();
-      const half = sat.size * 0.5;
-      ctx.drawImage(i === 0 ? satAurelia : satVesper, px - half, py - half, sat.size, sat.size);
     }
+
+    // Accent 2: B-612 charcoal moonlet + glowing horizon walker in clean upper-right mobile sky (replaces 2nd orb).
+    const mx = 0.82 * width;
+    const my = 0.165 * height - scroll * 0.042;
+    const mr = 13;
+    ctx.drawImage(b612Sprite, mx - 16, my - 16, 32, 32);
+    const wTheta = reduced ? 0.22 : Math.sin(t * 0.55) * 0.46;
+    const hopC = reduced ? 0 : (t % 4.5);
+    const wHop = !reduced && hopC >= 1.4 && hopC < 2.55 ? 4 * 5.2 * ((hopC - 1.4) / 1.15) * (1 - (hopC - 1.4) / 1.15) : 0;
+    const wx = mx + Math.sin(wTheta) * (mr + wHop);
+    const wy = my - Math.cos(wTheta) * (mr + wHop);
+    const facingLeft = !reduced && Math.cos(t * 0.55) < 0;
+    ctx.save();
+    ctx.translate(wx, wy);
+    ctx.rotate(wTheta);
+    if (facingLeft) ctx.scale(-1, 1);
+    ctx.drawImage(walkerSprite, -6.5, -15, 13, 17);
+    ctx.restore();
 
     // Frequent sleek tapered shooting star; frozen/off under reduced motion.
     if (!reduced) {
@@ -392,8 +557,9 @@ export function initMobileSky(canvas: HTMLCanvasElement, options: MobileSkyOptio
     deepMistA.width = deepMistA.height = 0;
     deepMistB.width = deepMistB.height = 0;
     veilMist.width = veilMist.height = 0;
-    satAurelia.width = satAurelia.height = 0;
-    satVesper.width = satVesper.height = 0;
+    scoutSprite.width = scoutSprite.height = 0;
+    b612Sprite.width = b612Sprite.height = 0;
+    walkerSprite.width = walkerSprite.height = 0;
     if (meteorHead) meteorHead.width = meteorHead.height = 0;
     canvas.hidden = true;
   };
