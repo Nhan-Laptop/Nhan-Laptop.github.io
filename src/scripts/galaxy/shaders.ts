@@ -152,12 +152,12 @@ vec2 mistFlowCoords(vec2 sc,float aspect,vec2 anisoL,vec2 anisoP){
 /** Foreground Gossamer Veil vertex: clip-space quad (depthTest=false, renderOrder=6.2). */
 export const MIST_VEIL_VERT = /* glsl */ `varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}`;
 
-/** Deep Background Silk Mist + Celestial Halo Scatter (3 LUT taps, irrational scales & rotations). */
+/** Deep Background Silk Mist + Mysterious Aurora Ribbons (3 LUT taps, irrational scales & rotations). */
 export const MIST_DEEP_FRAG = /* glsl */ `varying vec2 vUv;
 uniform sampler2D uMistLut;
 uniform float uTime,uFade,uAspect,uStrength,uScale,uWarp,uAccentAmt,uCoreScatter,uGuardAmt;
 uniform vec2 uFlow,uPan,uCoreUv,uCenterDip,uMaskX,uMaskY;
-uniform vec4 uGuard;
+uniform vec4 uGuard,uPlanetUv;
 uniform vec3 uColShadow,uColMid,uColRim,uColAccent;
 ${TONE_MAP_CHUNK}
 ${MIST_FLOW_CHUNK}
@@ -180,45 +180,50 @@ void main(){
   vec2 p2=MIST_RM53*(p0*2.37)+vec2(.67,.19)-warp*.92+drift*.28;
   vec4 m2=texture2D(uMistLut,p2);
 
-  // Chiaroscuro filament sculpting: deep obsidian pockets (~42-48%) framed by soft glowing silk veils
-  float macro=smoothstep(.16,.80,m0.r*.58+m1.r*.42);
-  float ridge=m1.g*.62+m0.g*.38;
+  // High-contrast chiaroscuro sculpting: 75–80% pure obsidian #020309 void + crisp undulating aurora silk ribbons
+  float envRaw=m0.r*.58+m1.r*.42;
+  float macro=smoothstep(.34,.84,envRaw);
+  float ridge=m1.g*.64+m0.g*.36;
+  float rCore=smoothstep(.24,.82,ridge);
+  float rFine=smoothstep(.22,.82,m2.g);
   float across=curl.x*uFlow.y-curl.y*uFlow.x;
-  float strand=exp(-across*across*2.8);
-  float silk=smoothstep(.20,.86,ridge)*(.48+.52*smoothstep(.16,.84,m2.g))*(.62+.38*strand)*smoothstep(.10,.64,macro);
-  float body=macro*(.34+.66*m1.g);
-  // Hollow overly thick billows into obsidian rifts so mist never goes milky
-  float hollow=1.-.34*smoothstep(.72,.97,m0.r)*(1.-smoothstep(.28,.72,ridge));
-  body*=hollow;
+  float strand=exp(-across*across*3.0);
+  // Apply sharpness exponent directly to normalized ridge spine so ribbons stay thin & luminous on black void
+  float ribbon=pow(rCore,2.95)*(.48+.52*rFine)*(.62+.38*strand)*smoothstep(.16,.64,envRaw);
+  float crest=pow(rCore,4.2)*rFine*smoothstep(.24,.72,envRaw);
+  float hollow=1.-.56*smoothstep(.58,.92,m0.r)*(1.-smoothstep(.34,.74,ridge));
+  float body=pow(macro,1.55)*(.18+.82*rCore)*hollow;
 
-  // Projected core scatter & central subject clearance (hollows /universe.html 26 stars)
+  // Wide radial quiet-zone over galaxy disk + live projected Aurelia/Vesper (or Halo_Uni) clearance
   vec2 ds=vec2((uv.x-uCoreUv.x)*uAspect,uv.y-uCoreUv.y);
   float rd=length(ds);
-  float coreRing=exp(-((rd-.36)*(rd-.36))/.058)*uCoreScatter;
-  vec2 dipD=ds/max(uCenterDip.x,.08);
-  float dip=1.-uCenterDip.y*exp(-dot(dipD,dipD));
-  // Soft bridge ribbon fanning from the galaxy's outer flank into the open opposite void
-  float bridge=.72+.48*exp(-((rd-.62)*(rd-.62))/.16);
+  float dip=1.-uCenterDip.y*(1.-smoothstep(uCenterDip.x*.44,uCenterDip.x*1.16,rd));
+  float pdA=length(vec2((uv.x-uPlanetUv.x)*uAspect,uv.y-uPlanetUv.y));
+  float pdB=length(vec2((uv.x-uPlanetUv.z)*uAspect,uv.y-uPlanetUv.w));
+  float pQuiet=smoothstep(.13,.32,pdA)*smoothstep(.10,.26,pdB);
+  // Subtle outer-perimeter aurora glint well clear of the spiral arms
+  float outerRing=exp(-((rd-.64)*(rd-.64))/.075)*uCoreScatter;
 
-  // Soft spatial composition & text calm-zone
+  // Soft spatial composition & CTA/text calm-zone
   float mx=mix(uMaskX.x,uMaskX.y,smoothstep(.06,.94,uv.x));
   float my=mix(uMaskY.x,uMaskY.y,smoothstep(.05,.95,uv.y));
   vec2 gd=(uv-uGuard.xy)/max(uGuard.zw,vec2(.05));
-  float guard=1.-uGuardAmt*exp(-dot(gd,gd)*1.45);
-  float vig=1.-smoothstep(.92,1.58,length(sc));
-  float mask=max(0.,mx*my*guard*dip*bridge*(.66+.34*vig));
+  float guard=1.-uGuardAmt*exp(-dot(gd,gd)*1.55);
+  float vig=1.-smoothstep(.90,1.55,length(sc));
+  float mask=max(0.,mx*my*guard*dip*pQuiet*(.68+.32*vig));
 
-  // Color synthesis in linear HDR (luminance-capped strictly below 0.30 UnrealBloomPass threshold)
-  vec3 col=mix(uColShadow,uColMid,smoothstep(.12,.76,body*.68+silk*.46))*body*1.20;
-  col+=uColRim*silk*.175;
-  col+=uColAccent*(silk*.130+body*.045)*(coreRing*1.25+uAccentAmt*(.52+.48*m2.r));
+  // Deep Mysterious Aurora palette: ultra-deep #100a28/#1b1440 shadow body + #88f2c8/#b0c0ff ridge crests
+  vec3 col=mix(uColShadow,uColMid,smoothstep(.10,.72,body*.60+ribbon*.60))*(body*.92+ribbon*1.15);
+  vec3 auroraTone=mix(uColRim,uColAccent,smoothstep(.24,.78,m2.r)*(.48+.48*uAccentAmt));
+  col+=auroraTone*(ribbon*.125+crest*.205);
+  col+=uColAccent*crest*outerRing*.14;
 
-  // Partial auto-exposure compensation so close-up chapters (#writeups/#learning) keep atmosphere
-  float expComp=mix(1.,.98/max(uExposure,.45),.68);
+  // Restrained exposure compensation so close-up chapters (#learning) remain deeply obsidian
+  float expComp=min(1.24,mix(1.,.98/max(uExposure,.45),.32));
   col*=mask*uStrength*uFade*expComp;
   float lum=dot(col,vec3(.2126,.7152,.0722));
-  if(lum>.125)col*=.125/lum;
-  col=min(col,vec3(.28));
+  if(lum>.056)col*=.056/lum;
+  col=min(col,vec3(.12));
 
   // Low-tier direct render: NormalBlending over clear color with ACES-matched output + IGN dither
   if(uApplyToneMap>.5){
@@ -230,53 +235,57 @@ void main(){
   }
 }`;
 
-/** Foreground Gossamer Veil: 2 LUT taps (1.618/+37° & 2.37/-53°), header-cleared 68-112px, <=0.023 linear. */
+/** Foreground Gossamer Veil: 2 LUT taps (1.618/+37° & 2.37/-53°), strictly peripheral & header/galaxy/planet-cleared, <=0.008 linear. */
 export const MIST_VEIL_FRAG = /* glsl */ `varying vec2 vUv;
 uniform sampler2D uMistLut;
 uniform float uTime,uFade,uAspect,uStrength,uScale,uWarp,uGuardAmt,uViewH;
 uniform vec2 uFlow,uPan,uCoreUv;
-uniform vec4 uGuard;
+uniform vec4 uGuard,uPlanetUv;
 uniform vec3 uColMid,uColRim,uColAccent;
 ${TONE_MAP_CHUNK}
 ${MIST_FLOW_CHUNK}
 void main(){
   if(uStrength<=.001)discard;
   vec2 uv=vUv;
-  // Smoothly clear the top 68-112px band so the 3 Liquid Glass header capsules refract cleanly
+  // Smoothly clear the top 72-118px band so the 3 Liquid Glass header capsules refract cleanly
   float topPx=(1.-uv.y)*uViewH;
-  float headClear=smoothstep(68.,112.,topPx);
+  float headClear=smoothstep(72.,118.,topPx);
   if(headClear<=.001)discard;
 
   vec2 sc=vec2((uv.x-.5)*uAspect,uv.y-.5);
+  // Push foreground veil strictly to the far outer periphery (zero haze over center subject)
+  float periph=smoothstep(.42,.96,length(sc*vec2(.86,1.06)));
+  if(periph<=.001)discard;
+
   vec2 drift=uFlow*(uTime*.017);
   vec2 p0=mistFlowCoords(sc,uAspect,vec2(.56,1.22),vec2(.92,.58))*(uScale*1.12)+uPan-drift;
 
-  // Tap 1: scale 1.618, rotation +37 deg — C1-continuous gate hits exact 0.0 before discard (zero hard seams!)
+  // Tap 1: scale 1.618, rotation +37 deg — C1-continuous gate hits exact 0.0 before discard
   vec4 a=texture2D(uMistLut,MIST_R37*(p0*1.618)+vec2(.19,.57));
-  float gateA=smoothstep(.26,.82,a.r);
+  float gateA=smoothstep(.38,.86,a.r);
   if(gateA<=.001)discard;
   vec2 warp=(a.ba*2.-1.)*uWarp;
 
   // Tap 2: scale 2.37, rotation -53 deg
   vec4 b=texture2D(uMistLut,MIST_RM53*(p0*2.37)+vec2(.53,.29)+warp+drift*.35);
 
-  // Ultra-soft gossamer veil: C1-smooth fade to 0 on every contour, weightless over planet rims
-  float gateB=smoothstep(.22,.84,b.r);
-  float silkW=.38+.62*smoothstep(.20,.88,a.g*.52+b.g*.48);
-  float veil=gateA*gateB*silkW;
+  float gateB=smoothstep(.34,.86,b.r);
+  float silkW=smoothstep(.30,.90,a.g*.52+b.g*.48);
+  float veil=pow(gateA*gateB*silkW,1.85);
   if(veil<=.002)discard;
 
-  // Hollow galaxy core & Hero text center; gently kiss outer planet rims & galaxy outskirts
+  // Wide hollow over galaxy core, Aurelia/Vesper planets, and Hero text/buttons
   vec2 ds=vec2((uv.x-uCoreUv.x)*uAspect,uv.y-uCoreUv.y);
-  float coreHollow=smoothstep(.18,.48,length(ds));
+  float coreHollow=smoothstep(.44,.82,length(ds));
+  float pdA=length(vec2((uv.x-uPlanetUv.x)*uAspect,uv.y-uPlanetUv.y));
+  float pdB=length(vec2((uv.x-uPlanetUv.z)*uAspect,uv.y-uPlanetUv.w));
+  float pQuiet=smoothstep(.15,.36,pdA)*smoothstep(.12,.30,pdB);
   vec2 gd=(uv-uGuard.xy)/max(uGuard.zw,vec2(.05));
-  float guard=1.-min(.78,uGuardAmt*1.65)*exp(-dot(gd,gd)*1.6);
-  float edgeBoost=.44+.56*smoothstep(.18,.78,length(sc*vec2(.84,1.)));
+  float guard=1.-min(.84,uGuardAmt*1.35)*exp(-dot(gd,gd)*1.6);
 
-  vec3 col=mix(uColMid*1.15,uColRim*.68,smoothstep(.22,.85,veil));
-  col=mix(col,uColAccent*.75,.16*smoothstep(.45,.90,b.r));
-  float expComp=mix(1.,.98/max(uExposure,.45),.52);
-  // Strict hard cap <= 0.023 linear per channel (weightless gossamer, never painted ribbons)
-  col=min(col*veil*headClear*coreHollow*guard*edgeBoost*uStrength*uFade*expComp*.082,vec3(.023));
+  vec3 col=mix(uColMid*1.1,mix(uColRim*.58,uColAccent*.72,smoothstep(.35,.85,b.r)),smoothstep(.20,.82,veil));
+  float expComp=min(1.18,mix(1.,.98/max(uExposure,.45),.25));
+  // Strict hard cap <= 0.008 linear per channel (~25–35% of prior veil — zero fog over galaxy/planets)
+  col=min(col*veil*headClear*periph*coreHollow*pQuiet*guard*uStrength*uFade*expComp*.048,vec3(.008));
   gl_FragColor=vec4(applyLowTierAdditive(col),1.);
 }`;

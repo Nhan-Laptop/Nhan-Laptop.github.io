@@ -23,8 +23,8 @@ const LINEAR_PALETTE = {
 
 /** Matching sRGB byte triplets for Canvas 2D sprite synthesis (same DESIGN.md tokens). */
 const SRGB_PALETTE = {
-  indigo: [36, 28, 96] as Vec3,
-  violet: [92, 66, 178] as Vec3,
+  indigo: [16, 10, 40] as Vec3,              // deep nocturnal indigo (#100a28)
+  violet: [27, 20, 64] as Vec3,              // midnight indigo-violet (#1b1440)
   periwinkle: [176, 192, 255] as Vec3,       // --color-nebula (#b0c0ff)
   gold: [255, 208, 147] as Vec3,             // --color-star (#ffd093)
   aurora: [136, 242, 200] as Vec3,           // --color-aurora (#88f2c8)
@@ -63,164 +63,165 @@ export interface MistKey {
   warp: number;
 }
 
-/** Six homepage chapters aligned 1:1 with POSES in src/scripts/home.ts. */
+/** Six homepage chapters aligned 1:1 with POSES in src/scripts/home.ts (Deep Mysterious Aurora tuning). */
 export const MIST_HOME_KEYS: readonly MistKey[] = [
-  // 0 · #top (Hello) — Galaxy right (72%), Hero left: silk bridges right spiral into left void
+  // 0 · #top (Hello) — 75–80% obsidian #020309, wide galaxy/planet quiet-zone, delicate aurora strands on outer rim & mid-left
   {
-    deepStrength: 1.34,
-    veilStrength: 1.18,
-    colShadow: [0.020, 0.015, 0.095],
-    colMid: [0.078, 0.048, 0.275],
+    deepStrength: 0.68,
+    veilStrength: 0.36,
+    colShadow: [0.0045, 0.0025, 0.024],
+    colMid: [0.013, 0.010, 0.068],
     colRim: LINEAR_PALETTE.periwinkle,
-    colAccent: LINEAR_PALETTE.gold,
-    accentAmt: 0.12,
-    coreScatter: 0.62,
-    centerDip: [0.22, 0.34],
-    guard: [0.26, 0.50, 0.28, 0.30],
-    guardAmt: 0.20, // gentle calm pocket under Hero copy — lets silk breathe across left void while WCAG >= 5.5:1
-    maskX: [1.0, 0.78],
-    maskY: [0.95, 0.88],
+    colAccent: LINEAR_PALETTE.aurora,
+    accentAmt: 0.58,
+    coreScatter: 0.26,
+    centerDip: [0.44, 0.92],
+    guard: [0.22, 0.21, 0.30, 0.22], // keeps bottom-left CTA buttons crystal clean while mid/upper-left silk ribbons breathe
+    guardAmt: 0.72,
+    maskX: [0.94, 0.72],
+    maskY: [0.54, 0.94],
     flowX: -0.92,
     flowY: -0.26,
-    scale: 0.44,
-    warp: 0.105,
+    scale: 0.48,
+    warp: 0.115,
   },
-  // 1 · #latest — Galaxy left (28%), glass card right: cooler indigo/periwinkle tide
+  // 1 · #latest — Galaxy left (28%), glass card right: deep sapphire-indigo outer aurora ribbons
   {
-    deepStrength: 1.15,
-    veilStrength: 0.98,
-    colShadow: [0.016, 0.014, 0.086],
-    colMid: [0.064, 0.044, 0.260],
+    deepStrength: 0.58,
+    veilStrength: 0.30,
+    colShadow: [0.004, 0.0025, 0.022],
+    colMid: [0.011, 0.0085, 0.060],
     colRim: LINEAR_PALETTE.periwinkle,
-    colAccent: [0.34, 0.68, 0.86],
-    accentAmt: 0.16,
-    coreScatter: 0.46,
-    centerDip: [0.25, 0.38],
-    guard: [0.72, 0.50, 0.30, 0.38],
-    guardAmt: 0.32,
-    maskX: [0.95, 0.86],
-    maskY: [0.90, 0.90],
+    colAccent: LINEAR_PALETTE.aurora,
+    accentAmt: 0.48,
+    coreScatter: 0.20,
+    centerDip: [0.44, 0.90],
+    guard: [0.72, 0.50, 0.32, 0.40],
+    guardAmt: 0.62,
+    maskX: [0.88, 0.76],
+    maskY: [0.78, 0.88],
     flowX: 0.86,
     flowY: -0.22,
-    scale: 0.48,
-    warp: 0.10,
-  },
-  // 2 · #building — Arm close-up right (70%), project cards left: whisper aurora-mint ionized silk
-  {
-    deepStrength: 1.27,
-    veilStrength: 1.12,
-    colShadow: [0.014, 0.024, 0.082],
-    colMid: [0.052, 0.068, 0.235],
-    colRim: [0.46, 0.72, 0.95],
-    colAccent: LINEAR_PALETTE.aurora,
-    accentAmt: 0.36,
-    coreScatter: 0.58,
-    centerDip: [0.24, 0.30],
-    guard: [0.32, 0.48, 0.32, 0.36],
-    guardAmt: 0.28,
-    maskX: [0.92, 1.0],
-    maskY: [0.88, 0.92],
-    flowX: -0.88,
-    flowY: 0.24,
-    scale: 0.46,
-    warp: 0.11,
-  },
-  // 3 · #writeups — Edge-on galactic band + 4-col grid: restrained warm gold edge scatter
-  {
-    deepStrength: 0.98,
-    veilStrength: 0.66,
-    colShadow: [0.020, 0.014, 0.076],
-    colMid: [0.070, 0.040, 0.215],
-    colRim: [0.68, 0.66, 0.90],
-    colAccent: LINEAR_PALETTE.gold,
-    accentAmt: 0.30,
-    coreScatter: 0.68,
-    centerDip: [0.28, 0.48],
-    guard: [0.40, 0.42, 0.40, 0.26],
-    guardAmt: 0.36,
-    maskX: [0.86, 0.86],
-    maskY: [0.80, 0.90],
-    flowX: -0.96,
-    flowY: 0.08,
-    scale: 0.52,
-    warp: 0.095,
-  },
-  // 4 · #learning — Bulge + Nyx close-up left (exposure 0.562), study cards right: rich violet/periwinkle cradle
-  {
-    deepStrength: 1.13,
-    veilStrength: 0.74,
-    colShadow: [0.020, 0.015, 0.095],
-    colMid: [0.082, 0.050, 0.295],
-    colRim: LINEAR_PALETTE.periwinkle,
-    colAccent: [0.72, 0.60, 0.98],
-    accentAmt: 0.22,
-    coreScatter: 0.54,
-    centerDip: [0.28, 0.42],
-    guard: [0.72, 0.50, 0.30, 0.40],
-    guardAmt: 0.38,
-    maskX: [0.98, 0.82],
-    maskY: [0.85, 0.94],
-    flowX: 0.84,
-    flowY: 0.26,
     scale: 0.50,
     warp: 0.105,
   },
-  // 5 · #now — Wide panorama: calm nocturnal indigo + delicate gold/rose dusk in upper sky
+  // 2 · #building — Arm close-up right (70%), project cards left: crisp emerald-aurora silk spine on abyssal black
   {
-    deepStrength: 1.15,
-    veilStrength: 0.82,
-    colShadow: [0.018, 0.013, 0.088],
-    colMid: [0.072, 0.038, 0.245],
-    colRim: [0.60, 0.62, 0.96],
+    deepStrength: 0.64,
+    veilStrength: 0.34,
+    colShadow: [0.0035, 0.005, 0.020],
+    colMid: [0.010, 0.015, 0.056],
+    colRim: LINEAR_PALETTE.periwinkle,
+    colAccent: LINEAR_PALETTE.aurora,
+    accentAmt: 0.78,
+    coreScatter: 0.24,
+    centerDip: [0.46, 0.92],
+    guard: [0.32, 0.48, 0.34, 0.38],
+    guardAmt: 0.58,
+    maskX: [0.84, 0.88],
+    maskY: [0.78, 0.88],
+    flowX: -0.88,
+    flowY: 0.24,
+    scale: 0.48,
+    warp: 0.115,
+  },
+  // 3 · #writeups — Edge-on galactic band + 4-col grid: restrained midnight indigo + whisper starlight gold crest
+  {
+    deepStrength: 0.52,
+    veilStrength: 0.24,
+    colShadow: [0.0045, 0.0025, 0.019],
+    colMid: [0.012, 0.008, 0.052],
+    colRim: LINEAR_PALETTE.periwinkle,
+    colAccent: LINEAR_PALETTE.gold,
+    accentAmt: 0.40,
+    coreScatter: 0.24,
+    centerDip: [0.44, 0.90],
+    guard: [0.40, 0.42, 0.42, 0.28],
+    guardAmt: 0.64,
+    maskX: [0.82, 0.82],
+    maskY: [0.72, 0.86],
+    flowX: -0.96,
+    flowY: 0.08,
+    scale: 0.54,
+    warp: 0.10,
+  },
+  // 4 · #learning — Bulge + Nyx close-up left, study cards right: deep midnight indigo + subtle periwinkle/aurora rim
+  {
+    deepStrength: 0.56,
+    veilStrength: 0.26,
+    colShadow: [0.0045, 0.0025, 0.022],
+    colMid: [0.013, 0.009, 0.064],
+    colRim: LINEAR_PALETTE.periwinkle,
+    colAccent: LINEAR_PALETTE.aurora,
+    accentAmt: 0.44,
+    coreScatter: 0.20,
+    centerDip: [0.48, 0.92],
+    guard: [0.72, 0.50, 0.32, 0.42],
+    guardAmt: 0.64,
+    maskX: [0.88, 0.74],
+    maskY: [0.78, 0.88],
+    flowX: 0.84,
+    flowY: 0.26,
+    scale: 0.52,
+    warp: 0.11,
+  },
+  // 5 · #now — Wide panorama: abyssal indigo void + delicate rose-periwinkle high-altitude filament
+  {
+    deepStrength: 0.58,
+    veilStrength: 0.28,
+    colShadow: [0.0045, 0.0022, 0.021],
+    colMid: [0.012, 0.0075, 0.058],
+    colRim: LINEAR_PALETTE.periwinkle,
     colAccent: LINEAR_PALETTE.rose,
-    accentAmt: 0.20,
-    coreScatter: 0.46,
-    centerDip: [0.25, 0.42],
-    guard: [0.50, 0.74, 0.46, 0.25],
-    guardAmt: 0.40,
-    maskX: [0.92, 0.92],
-    maskY: [0.66, 1.0],
+    accentAmt: 0.38,
+    coreScatter: 0.20,
+    centerDip: [0.42, 0.88],
+    guard: [0.50, 0.74, 0.46, 0.26],
+    guardAmt: 0.64,
+    maskX: [0.84, 0.84],
+    maskY: [0.64, 0.92],
     flowX: -0.82,
     flowY: -0.20,
-    scale: 0.40,
-    warp: 0.095,
+    scale: 0.44,
+    warp: 0.10,
   },
 ];
 
-/** Dedicated restrained preset for /universe.html (26 post stars crisp, 0 foreground veil). */
+/** Dedicated restrained preset for /universe.html (26 post stars & Halo_Uni crisp on obsidian sky, 0 foreground veil). */
 export const MIST_UNIVERSE_KEY: MistKey = {
-  deepStrength: 0.55,
+  deepStrength: 0.34,
   veilStrength: 0.0,
-  colShadow: [0.016, 0.013, 0.080],
-  colMid: [0.058, 0.036, 0.230],
-  colRim: [0.40, 0.48, 0.92],
-  colAccent: [0.24, 0.30, 0.70], // cool only — zero gold/cyan noise behind category stars
-  accentAmt: 0.0,
+  colShadow: [0.004, 0.0025, 0.020],
+  colMid: [0.011, 0.008, 0.056],
+  colRim: LINEAR_PALETTE.periwinkle,
+  colAccent: LINEAR_PALETTE.aurora,
+  accentAmt: 0.28,
   coreScatter: 0.0,
-  centerDip: [0.36, 0.78], // wide hollow over the 26 spiral post stars
-  guard: [0.20, 0.18, 0.28, 0.20], // protects top-left title + .chip-toggle filters
-  guardAmt: 0.60,
-  maskX: [0.90, 0.90],
-  maskY: [0.82, 0.86],
+  centerDip: [0.52, 0.94], // wide obsidian hollow over the 26 spiral post stars
+  guard: [0.22, 0.82, 0.34, 0.24], // protects top-left title + .chip-toggle filters (WebGL bottom-up y)
+  guardAmt: 0.72,
+  maskX: [0.84, 0.84],
+  maskY: [0.78, 0.82],
   flowX: -0.85,
   flowY: -0.22,
-  scale: 0.44,
-  warp: 0.088,
+  scale: 0.48,
+  warp: 0.095,
 };
 
-/** Portrait mobile poster key (?poster&variant=mobile, 900x1600): bridges lower spiral into upper dark sky. */
+/** Portrait mobile poster key (?poster&variant=mobile, 900x1600): deep obsidian sky + fine aurora outer tendrils. */
 export const MIST_PORTRAIT_KEY: MistKey = {
   ...MIST_HOME_KEYS[0],
-  deepStrength: 1.24,
-  veilStrength: 0.96,
-  guard: [0.50, 0.30, 0.42, 0.26],
-  guardAmt: 0.18,
-  maskX: [0.94, 0.94],
-  maskY: [0.88, 0.98],
+  deepStrength: 0.64,
+  veilStrength: 0.30,
+  centerDip: [0.42, 0.92],
+  guard: [0.50, 0.62, 0.42, 0.26], // calm Hero text zone on mobile portrait (WebGL bottom-up y)
+  guardAmt: 0.48,
+  maskX: [0.88, 0.88],
+  maskY: [0.76, 0.86],
   flowX: 0.34,
   flowY: 0.88,
-  scale: 0.52,
-  warp: 0.10,
+  scale: 0.54,
+  warp: 0.11,
 };
 
 export type MutableMistKey = {
@@ -411,18 +412,19 @@ export function buildMobileMistSprite(spec: MobileMistSpriteSpec): HTMLCanvasEle
       const cx = (pY1 - pY0) * 3.8;
       const cy = -(pX1 - pX0) * 3.8;
 
-      const macro = smoothstep(0.24, 0.76, fbmJs(ux * 0.85 + cx * 0.25, uy * 0.85 + cy * 0.25, seed + 11, 3));
-      // Irrational-scale, rotated second & third silk ridge layers (full [0,1] range)
+      const macro = smoothstep(0.32, 0.84, fbmJs(ux * 0.85 + cx * 0.25, uy * 0.85 + cy * 0.25, seed + 11, 3));
+      // Irrational-scale, rotated second & third silk ridge layers (sharp aurora fibers)
       const wx1 = ux * 1.618 + cx * 0.45;
       const wy1 = uy * 1.618 + cy * 0.45;
-      const r1 = smoothstep(0.22, 0.80, ridgeJs(wx1 * 0.7986 - wy1 * 0.6018, wx1 * 0.6018 + wy1 * 0.7986, seed + 29));
+      const r1 = smoothstep(0.24, 0.80, ridgeJs(wx1 * 0.7986 - wy1 * 0.6018, wx1 * 0.6018 + wy1 * 0.7986, seed + 29));
 
       const wx2 = ux * 2.37 - cx * 0.34;
       const wy2 = uy * 2.37 - cy * 0.34;
-      const r2 = smoothstep(0.20, 0.80, ridgeJs(wx2 * 0.6018 + wy2 * 0.7986, -wx2 * 0.7986 + wy2 * 0.6018, seed + 47));
+      const r2 = smoothstep(0.22, 0.80, ridgeJs(wx2 * 0.6018 + wy2 * 0.7986, -wx2 * 0.7986 + wy2 * 0.6018, seed + 47));
 
-      const pocket = smoothstep(0.18, 0.76, macro);
-      const silk = smoothstep(0.24, 0.86, r1) * (0.45 + 0.55 * r2) * smoothstep(0.10, 0.66, macro);
+      const pocket = smoothstep(0.24, 0.82, macro);
+      const ribbon = Math.pow(r1, 2.85) * (0.48 + 0.52 * r2) * smoothstep(0.16, 0.66, macro);
+      const crest = Math.pow(r1, 4.1) * r2 * smoothstep(0.24, 0.74, macro);
 
       let r = 0;
       let g = 0;
@@ -430,32 +432,34 @@ export function buildMobileMistSprite(spec: MobileMistSpriteSpec): HTMLCanvasEle
       let a = 0;
 
       if (kind === 'deep') {
-        const body = pocket * (0.34 + 0.66 * r1) * env;
-        const crest = silk * env;
-        // Hollow heavy flat billows so dark obsidian gaps remain crisp
-        const hollow = 1 - 0.34 * smoothstep(0.74, 0.98, macro) * (1 - smoothstep(0.32, 0.72, r1));
-        const bAmt = body * hollow;
-        // Luminous nocturnal indigo -> royal nebula violet -> periwinkle silk crests
-        const mixV = smoothstep(0.14, 0.76, bAmt * 0.65 + crest * 0.55);
+        const hollow = 1 - 0.54 * smoothstep(0.60, 0.92, macro) * (1 - smoothstep(0.34, 0.74, r1));
+        const bAmt = Math.pow(pocket, 1.50) * (0.20 + 0.80 * r1) * hollow * env;
+        const ribE = ribbon * env;
+        const crE = crest * env;
+        // Deep nocturnal #100a28 -> #1b1440 body + razor-fine #88f2c8 aurora / #b0c0ff periwinkle crest
+        const mixV = smoothstep(0.12, 0.74, bAmt * 0.65 + ribE * 0.55);
+        const auroraMix = smoothstep(0.24, 0.78, r2);
         const [ir, ig, ib] = SRGB_PALETTE.indigo;
         const [vr, vg, vb] = SRGB_PALETTE.violet;
         const [pr, pg, pb] = SRGB_PALETTE.periwinkle;
-        r = (ir + (vr - ir) * mixV) * bAmt + pr * crest * 0.68;
-        g = (ig + (vg - ig) * mixV) * bAmt + pg * crest * 0.74;
-        b = (ib + (vb - ib) * mixV) * bAmt + pb * crest * 0.92;
-        a = Math.min(1, bAmt * 0.86 + crest * 0.78);
-      } else {
-        // Ultra-sparse gossamer accent threads (periwinkle + whisper aurora top / warm gold bottom)
-        const thread = smoothstep(0.34, 0.86, r1 * 0.65 + r2 * 0.50) * smoothstep(0.18, 0.70, macro) * env;
-        const warm = smoothstep(-0.10, 0.78, ny);
-        const mint = smoothstep(0.15, -0.75, ny) * smoothstep(0.42, 0.82, r2);
-        const [pr, pg, pb] = SRGB_PALETTE.periwinkle;
-        const [gr, gg, gb] = SRGB_PALETTE.gold;
         const [ar, ag, ab] = SRGB_PALETTE.aurora;
-        r = (pr * (1 - warm) + gr * warm) * (1 - mint * 0.42) + ar * mint * 0.42;
-        g = (pg * (1 - warm) + gg * warm) * (1 - mint * 0.42) + ag * mint * 0.42;
-        b = (pb * (1 - warm) + gb * warm) * (1 - mint * 0.42) + ab * mint * 0.42;
-        a = Math.min(1, thread * 0.92);
+        const crR = pr * (1 - auroraMix * 0.60) + ar * (auroraMix * 0.60);
+        const crG = pg * (1 - auroraMix * 0.60) + ag * (auroraMix * 0.60);
+        const crB = pb * (1 - auroraMix * 0.60) + ab * (auroraMix * 0.60);
+        r = (ir + (vr - ir) * mixV) * (bAmt * 0.95 + ribE * 0.80) + crR * (ribE * 0.44 + crE * 0.68);
+        g = (ig + (vg - ig) * mixV) * (bAmt * 0.95 + ribE * 0.80) + crG * (ribE * 0.44 + crE * 0.68);
+        b = (ib + (vb - ib) * mixV) * (bAmt * 0.95 + ribE * 0.80) + crB * (ribE * 0.44 + crE * 0.68);
+        a = Math.min(1, bAmt * 0.64 + ribE * 0.82 + crE * 0.94);
+      } else {
+        // Ultra-fine peripheral aurora/periwinkle threads only
+        const thread = Math.pow(r1, 2.6) * (0.45 + 0.55 * r2) * smoothstep(0.22, 0.72, macro) * env;
+        const auroraW = smoothstep(0.26, 0.80, r2);
+        const [pr, pg, pb] = SRGB_PALETTE.periwinkle;
+        const [ar, ag, ab] = SRGB_PALETTE.aurora;
+        r = pr * (1 - auroraW * 0.64) + ar * (auroraW * 0.64);
+        g = pg * (1 - auroraW * 0.64) + ag * (auroraW * 0.64);
+        b = pb * (1 - auroraW * 0.64) + ab * (auroraW * 0.64);
+        a = Math.min(1, thread * 0.86);
       }
 
       if (a <= 0.004) continue;

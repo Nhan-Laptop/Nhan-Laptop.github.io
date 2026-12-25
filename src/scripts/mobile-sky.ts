@@ -146,12 +146,12 @@ export function initMobileSky(canvas: HTMLCanvasElement, options: MobileSkyOptio
   const deepMistB = buildMobileMistSprite({ width: 148, height: 204, seed: 41, angleRad: -0.26, kind: 'deep' });
   const veilMist = buildMobileMistSprite({ width: 144, height: 196, seed: 73, angleRad: 0.22, kind: 'veil' });
   const mistLayers: MistLayer[] = [
-    // Upper/mid indigo-violet gossamer bridge over the flat top void
-    { canvas: deepMistA, cx: 0.42, cy: 0.24, scaleW: 1.56, alpha: 0.66, swayX: 0.045, swayY: 0.024, speedX: 0.075, speedY: 0.055, phase: 0.6, par: 0.022 },
-    // Lower-left/mid-right counter-drifting velvet silk layer
-    { canvas: deepMistB, cx: 0.62, cy: 0.52, scaleW: 1.46, alpha: 0.52, swayX: 0.038, swayY: 0.022, speedX: -0.062, speedY: 0.048, phase: 2.3, par: 0.034 },
-    // Ultra-thin foreground periwinkle/aurora/gold wispy threads
-    { canvas: veilMist, cx: 0.48, cy: 0.36, scaleW: 1.38, alpha: 0.34, swayX: 0.055, swayY: 0.028, speedX: 0.092, speedY: -0.068, phase: 1.4, par: 0.050 },
+    // Deep nocturnal indigo + fine aurora thread in upper-left/edge void
+    { canvas: deepMistA, cx: 0.32, cy: 0.20, scaleW: 1.48, alpha: 0.48, swayX: 0.042, swayY: 0.022, speedX: 0.075, speedY: 0.055, phase: 0.6, par: 0.022 },
+    // Lower/outer counter-drifting midnight silk ribbon
+    { canvas: deepMistB, cx: 0.70, cy: 0.62, scaleW: 1.40, alpha: 0.36, swayX: 0.036, swayY: 0.020, speedX: -0.062, speedY: 0.048, phase: 2.3, par: 0.034 },
+    // Ultra-sheer peripheral aurora/periwinkle gossamer thread
+    { canvas: veilMist, cx: 0.42, cy: 0.34, scaleW: 1.32, alpha: 0.22, swayX: 0.050, swayY: 0.026, speedX: 0.092, speedY: -0.068, phase: 1.4, par: 0.050 },
   ];
   const satAurelia = makeGlowSprite('255, 241, 210', '255, 208, 147');
   const satVesper = makeGlowSprite('190, 255, 228', '136, 242, 200');

@@ -124,6 +124,9 @@ export class GalaxyEngine {
   private mistVeilMat?: THREE.ShaderMaterial;
   private readonly mistKey = createMutableMistKey();
   private readonly mistOrigin = new THREE.Vector3(0, 0, 0);
+  private readonly mistAurelia = new THREE.Vector3(21.77, 40.65, 33.88);
+  private readonly mistVesper = new THREE.Vector3(9.9, 41.3, 14.53);
+  private readonly mistHaloUni = new THREE.Vector3(48.27, 9.85, -37.85);
   private readonly mistProjTmp = new THREE.Vector3();
   private mistPointerX = 0;
   private mistPointerY = 0;
@@ -500,6 +503,7 @@ export class GalaxyEngine {
       uPan: { value: new THREE.Vector2(0, 0) },
       uCoreUv: { value: new THREE.Vector2(0.72, 0.5) },
       uGuard: { value: new THREE.Vector4(...init.guard) },
+      uPlanetUv: { value: new THREE.Vector4(-9, -9, -9, -9) },
       uColMid: { value: new THREE.Color(...init.colMid) },
       uColRim: { value: new THREE.Color(...init.colRim) },
       uColAccent: { value: new THREE.Color(...init.colAccent) },
@@ -593,9 +597,35 @@ export class GalaxyEngine {
     this.mistPrevShown = this.shown;
 
     // Projected galaxy core UV (y flipped to WebGL bottom-up)
+    const invW = 1 / Math.max(1, this.viewWidth);
+    const invH = 1 / Math.max(1, this.viewHeight);
     const proj = this.project(this.mistOrigin, this.mistProjTmp);
-    const coreU = Math.max(-0.35, Math.min(1.35, proj.x / Math.max(1, this.viewWidth)));
-    const coreV = Math.max(-0.35, Math.min(1.35, 1 - proj.y / Math.max(1, this.viewHeight)));
+    const coreU = Math.max(-0.35, Math.min(1.35, proj.x * invW));
+    const coreV = Math.max(-0.35, Math.min(1.35, 1 - proj.y * invH));
+
+    // Projected planet quiet-zone UVs (Aurelia + Vesper on home/portrait, Halo_Uni on universe)
+    let pAx = -9;
+    let pAy = -9;
+    let pBx = -9;
+    let pBy = -9;
+    if (preset === 'universe') {
+      const pH = this.project(this.mistHaloUni, this.mistProjTmp);
+      if (pH.visible) {
+        pAx = pH.x * invW;
+        pAy = 1 - pH.y * invH;
+      }
+    } else {
+      const pA = this.project(this.mistAurelia, this.mistProjTmp);
+      if (pA.visible) {
+        pAx = pA.x * invW;
+        pAy = 1 - pA.y * invH;
+      }
+      const pB = this.project(this.mistVesper, this.mistProjTmp);
+      if (pB.visible) {
+        pBx = pB.x * invW;
+        pBy = 1 - pB.y * invH;
+      }
+    }
 
     // Gentle 3D camera-angle sky drift + damped pointer/scroll separation
     const camPanX = this.mistCamAz * 0.075;
@@ -614,6 +644,7 @@ export class GalaxyEngine {
       u.uPan.value.set(panX, panY);
       u.uCoreUv.value.set(coreU, coreV);
       u.uGuard.value.set(key.guard[0], key.guard[1], key.guard[2], key.guard[3]);
+      u.uPlanetUv.value.set(pAx, pAy, pBx, pBy);
       u.uColMid.value.setRGB(key.colMid[0], key.colMid[1], key.colMid[2]);
       u.uColRim.value.setRGB(key.colRim[0], key.colRim[1], key.colRim[2]);
       u.uColAccent.value.setRGB(key.colAccent[0], key.colAccent[1], key.colAccent[2]);
