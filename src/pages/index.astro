@@ -40,7 +40,7 @@ const chapterH2 = 'text-[clamp(2.1rem,1.45rem+2.4vw,3.6rem)] font-medium leading
 const chapterSection = 'pointer-events-none relative z-10 flex min-h-[76svh] sm:min-h-[84svh] py-16 sm:py-20 pb-24 sm:pb-28';
 ---
 
-<Base starfield={false} bodyClass="home" description={SITE.description} path={url('/')}>
+<Base starfield={false} bodyClass="home" description={SITE.description} path={url('/')} pageKind="home">
   <link slot="head" rel="preload" as="font" type="font/woff2" crossorigin href={newsreaderItalicUrl} />
   <link slot="head" rel="preload" as="image" href={url('/galaxy-poster.webp')} media="(min-width: 768px)" fetchpriority="high" />
   <link slot="head" rel="preload" as="image" href={url('/galaxy-poster-mobile.webp')} media="(max-width: 767.98px)" fetchpriority="high" />
@@ -91,19 +91,20 @@ const chapterSection = 'pointer-events-none relative z-10 flex min-h-[76svh] sm:
     </div>
   </div>
 
-  <nav aria-label="Chapters" class="fixed right-4 top-1/2 z-40 hidden -translate-y-1/2 flex-col gap-2.5 lg:flex">
+  <nav aria-label="Chapters" class="fixed right-4 top-1/2 z-40 hidden -translate-y-1/2 flex-col gap-1 lg:flex">
     {
       chapters.map((c, i) => (
         <a
           href={`#${c.id}`}
           data-rail={i}
-          class="group flex items-center justify-end gap-3 py-1"
+          class="group relative flex min-h-11 items-center justify-end pl-8 pr-1"
           aria-label={c.label}
+          aria-current={i === 0 ? 'location' : undefined}
         >
-          <span class="hud-pill rounded-full px-2.5 py-0.5 font-mono text-xs uppercase tracking-[0.1em] text-ink opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+          <span class="hud-pill pointer-events-none absolute right-full top-1/2 mr-3 -translate-y-1/2 whitespace-nowrap rounded-full px-2.5 py-0.5 font-mono text-xs uppercase tracking-[0.1em] text-ink opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100">
             {c.label}
           </span>
-          <span class="block h-[2px] w-4 rounded-full bg-mist/45 transition-all duration-500 group-hover:bg-ink group-data-[active]:w-8 group-data-[active]:bg-star group-data-[active]:shadow-[0_0_12px_rgb(255_208_147/0.75)]" />
+          <span class="block h-[2px] w-4 rounded-full bg-mist/45 transition-all duration-500 group-hover:bg-ink group-focus-visible:bg-ink group-data-[active]:w-8 group-data-[active]:bg-star group-data-[active]:shadow-[0_0_12px_rgb(255_208_147/0.75)]" />
         </a>
       ))
     }
@@ -202,10 +203,12 @@ const chapterSection = 'pointer-events-none relative z-10 flex min-h-[76svh] sm:
                 <a href={p.href} class="glass glass-lift group grid gap-5 rounded-[28px] p-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:p-8" data-reveal style={`--i:${i}`}>
                   <div class="flex flex-col gap-3.5">
                     <span class="flex flex-wrap items-center gap-3">
-                      <span
-                        class="size-9 shrink-0 rounded-full"
-                        style="background: radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--color-aurora) 42%, var(--color-ink)), var(--color-aurora) 42%, color-mix(in srgb, var(--color-aurora) 26%, var(--color-void))); box-shadow: 0 8px 24px color-mix(in srgb, var(--color-aurora) 28%, transparent);"
-                      />
+                      <svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none" class="size-7 shrink-0 text-aurora">
+                        <circle cx="14" cy="14" r="10.8" stroke="currentColor" stroke-opacity="0.24" stroke-width="1" />
+                        <path d="M4.6 17.2C7.4 11.6 15.4 6.7 23.2 8.4" stroke="currentColor" stroke-opacity="0.62" stroke-width="1" stroke-linecap="round" />
+                        <circle cx="14" cy="14" r="5.2" stroke="currentColor" stroke-opacity="0.35" stroke-width="1" stroke-dasharray="1.5 2.5" />
+                        <circle cx="14" cy="14" r="3" fill="currentColor" fill-opacity="0.95" />
+                      </svg>
                       <span class="inline-flex max-w-full flex-wrap items-center gap-2 rounded-full border border-aurora/35 bg-aurora/12 px-3 py-1 font-mono text-xs text-aurora">
                         <span class="min-w-0">{p.status || 'research prototype'}</span>
                       </span>
@@ -223,10 +226,14 @@ const chapterSection = 'pointer-events-none relative z-10 flex min-h-[76svh] sm:
           ) : (
             <div class="glass mt-9 max-w-xl rounded-[28px] p-6 sm:p-8" data-reveal>
               <span class="flex items-center justify-between">
-                <span
-                  class="size-10 rounded-full"
-                  style="background: radial-gradient(circle at 30% 30%, color-mix(in srgb, var(--color-aurora) 42%, var(--color-ink)), var(--color-aurora) 42%, color-mix(in srgb, var(--color-aurora) 26%, var(--color-void))); box-shadow: 0 8px 24px color-mix(in srgb, var(--color-aurora) 28%, transparent);"
-                />
+                <span class="grid size-10 place-items-center rounded-full border border-aurora/25 bg-aurora/10 text-aurora">
+                  <svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none">
+                    <circle cx="14" cy="14" r="10.8" stroke="currentColor" stroke-opacity="0.24" stroke-width="1" />
+                    <path d="M4.6 17.2C7.4 11.6 15.4 6.7 23.2 8.4" stroke="currentColor" stroke-opacity="0.62" stroke-width="1" stroke-linecap="round" />
+                    <circle cx="14" cy="14" r="5.2" stroke="currentColor" stroke-opacity="0.35" stroke-width="1" stroke-dasharray="1.5 2.5" />
+                    <circle cx="14" cy="14" r="3" fill="currentColor" fill-opacity="0.95" />
+                  </svg>
+                </span>
                 <span class="rounded-full border border-aurora/35 bg-aurora/12 px-3 py-1 font-mono text-xs text-aurora">in progress</span>
               </span>
               <h3 class="mt-5 text-2xl font-medium tracking-[-0.025em] text-ink">New research project note incoming</h3>
@@ -255,31 +262,38 @@ const chapterSection = 'pointer-events-none relative z-10 flex min-h-[76svh] sm:
         </p>
       </div>
 
-      <ul class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {
-          writeups.map((p, i) => (
-            <li data-reveal style={`--i:${Math.min(i, 7)}`}>
-              <a href={p.href} class="glass glass-lift group flex h-full flex-col justify-between gap-4 rounded-3xl p-5 hover:border-star/45">
-                <div class="flex flex-col gap-2.5">
-                  <span class="flex items-center justify-between font-mono text-xs uppercase tracking-[0.08em] text-mist">
-                    <span>{formatDate(p.date)}</span>
-                    <span class="text-star">{p.minutes} min</span>
-                  </span>
-                  <span class="text-lg font-medium leading-snug tracking-[-0.018em] text-ink" style={titleTransition(p.id)}>{p.title}</span>
-                  {p.summary && <span class="line-clamp-2 text-sm leading-relaxed text-mist">{p.summary}</span>}
-                </div>
-                {
-                  p.tags.length > 0 && (
-                    <span class="flex flex-wrap gap-x-2.5 gap-y-1 border-t border-line pt-3 font-mono text-xs text-mist">
-                      {p.tags.slice(0, 3).map((t) => <span>#{t}</span>)}
+      <div class="writeups-scrim mt-12">
+        <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {
+            writeups.map((p, i) => (
+              <li data-reveal style={`--i:${Math.min(i, 7)}`}>
+                <a href={p.href} class="glass glass-lift group flex h-full flex-col justify-between gap-4 rounded-3xl p-5 hover:border-star/45">
+                  <div class="flex flex-col gap-2.5">
+                    <span class="flex items-center justify-between font-mono text-xs uppercase tracking-[0.08em] text-mist">
+                      <span>{formatDate(p.date)}</span>
+                      <span class="text-star">{p.minutes} min</span>
                     </span>
-                  )
-                }
-              </a>
-            </li>
-          ))
-        }
-      </ul>
+                    <span class="text-lg font-medium leading-snug tracking-[-0.018em] text-ink" style={titleTransition(p.id)}>{p.title}</span>
+                    {p.summary && <span class="line-clamp-2 text-sm leading-relaxed text-mist">{p.summary}</span>}
+                  </div>
+                  {
+                    p.tags.length > 0 ? (
+                      <span class="flex flex-wrap gap-x-2.5 gap-y-1 font-mono text-xs text-mist">
+                        {p.tags.slice(0, 3).map((t) => <span>#{t}</span>)}
+                      </span>
+                    ) : (
+                      <span class="flex flex-wrap gap-x-2.5 gap-y-1 font-mono text-xs text-mist">
+                        <span>#{p.category}</span>
+                        <span>{p.topic}</span>
+                      </span>
+                    )
+                  }
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
     </div>
   </section>
 
@@ -304,15 +318,18 @@ const chapterSection = 'pointer-events-none relative z-10 flex min-h-[76svh] sm:
                 <span class="text-nebula">{malware.length} parts</span>
                 <span>windows · pe · shellcode</span>
               </div>
-              <a href={malware[0].href} class="link-underline tap mt-3 inline-block text-2xl font-medium tracking-[-0.025em] text-ink">
-                Malware for Beginners
-              </a>
-              <ol class="mt-5 grid gap-2 sm:grid-cols-5">
+              <div class="relative isolate mt-3 w-fit">
+                <span aria-hidden="true" class="pointer-events-none absolute -inset-x-3 -inset-y-2 -z-10 rounded-xl bg-void/75 sm:hidden"></span>
+                <a href={malware[0].href} class="link-underline tap inline-block text-2xl font-medium tracking-[-0.025em] text-ink">
+                  Malware for Beginners
+                </a>
+              </div>
+              <ol class="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
                 {malware.map((m, i) => (
                   <li>
                     <a
                       href={m.href}
-                      class="group flex h-full flex-col gap-1.5 rounded-2xl border border-line bg-void/45 p-3 text-sm text-mist transition-colors hover:border-nebula/45 hover:bg-nebula/10 hover:text-ink"
+                      class="group flex h-full flex-col gap-1.5 rounded-2xl bg-white/[0.03] px-3 py-2.5 text-sm text-mist ring-1 ring-inset ring-line transition-colors hover:bg-nebula/10 hover:text-ink hover:ring-nebula/40"
                     >
                       <span class="font-mono text-xs text-nebula">0{i + 1}</span>
                       <span class="line-clamp-3 leading-snug">{m.title.replace(/^.*?:\s*/, '')}</span>

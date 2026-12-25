@@ -19,6 +19,7 @@ export interface PostMeta {
   tags: string[];
   summary: string;
   status?: string;
+  lang?: string;
 }
 
 export interface Heading {
@@ -39,7 +40,7 @@ function parseYamlScalar(value = ''): string {
 
 function parseFrontmatter(markdown: string) {
   const match = markdown.match(/^\s*---\s*\n([\s\S]*?)\n---\s*(?:\n|$)/);
-  const meta = { found: false, date: '', tags: [] as string[], summary: '', status: '' };
+  const meta = { found: false, date: '', tags: [] as string[], summary: '', status: '', lang: '' };
   if (!match) return meta;
   meta.found = true;
   let key = '';
@@ -51,6 +52,7 @@ function parseFrontmatter(markdown: string) {
       if (key === 'date') meta.date = value;
       if (key === 'summary') meta.summary = value;
       if (key === 'status') meta.status = value;
+      if (key === 'lang') meta.lang = value.toLowerCase();
       if (key === 'tags' && /^\[.*\]$/.test(value)) {
         meta.tags = value.slice(1, -1).split(',').map(parseYamlScalar).filter(Boolean);
       }
@@ -75,7 +77,7 @@ export function parseMarkdownMetadata(markdown: string): PostMeta {
   const tags = [...new Set((fm.tags.length ? fm.tags : inlineTags).map((t) => t.replace(/^#/, '').toLowerCase()))];
 
   const summary = fm.summary || (summaryMatch ? summaryMatch[1].trim() : '');
-  return { date: iso ? iso[1] : '', tags, summary, status: fm.status || '' };
+  return { date: iso ? iso[1] : '', tags, summary, status: fm.status || '', ...(fm.lang ? { lang: fm.lang } : {}) };
 }
 
 export function stripMetadataLines(markdown: string): string {
@@ -297,9 +299,18 @@ export function preprocessHackmdMarkdown(input: string): string {
     return `<details>\n<summary>${safeTitle}</summary>\n\n${body}\n\n</details>`;
   });
 
-  // 4) :::info / :::warning / :::success / :::danger -> callouts
+  // 4) :::info / :::warning / :::success / :::danger / :::note / :::tip -> labelled callouts
+  const CALLOUT_LABELS: Record<string, string> = {
+    note: 'NOTE',
+    info: 'INFO',
+    tip: 'TIP',
+    warning: 'WARNING',
+    danger: 'CAUTION',
+    success: 'SUCCESS',
+  };
   text = text.replace(/^:::(info|warning|success|danger|note|tip)[ \t]*\n([\s\S]*?)\n:::[ \t]*$/gm, (_, kind, body) => {
-    return `<div class="callout callout-${kind}">\n\n${body}\n\n</div>`;
+    const label = CALLOUT_LABELS[kind] || 'NOTE';
+    return `<div class="callout callout-${kind}" role="note" data-callout="${label}">\n\n${body}\n\n</div>`;
   });
 
   // 5) Restore fenced code blocks verbatim.
@@ -482,6 +493,21 @@ export interface RenderResult {
   words: number;
 }
 
+const escapeHtml = (value: string) =>
+  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Server-render the code language bar + copy button (zero CLS, works without JS). */
+function enhanceCodeBlocks(html: string): string {
+  return html.replace(/<pre><code(?:\s+class="([^"]*)")?>([\s\S]*?)<\/code><\/pre>/g, (_match, classAttr: string | undefined, code: string) => {
+    const classes = classAttr || '';
+    const langMatch = classes.match(/(?:^|\s)language-([A-Za-z0-9_+-]+)/);
+    const lang = langMatch ? langMatch[1] : 'text';
+    const classOut = classes ? ` class="${classes}"` : '';
+    const visual = lang.toLowerCase() === 'text' ? 'plain' : lang;
+    return `<pre><div class="code-bar"><span class="code-lang">${escapeHtml(visual)}</span><button type="button" class="code-copy" aria-label="Copy ${escapeHtml(lang)} code">Copy</button></div><code${classOut}>${code}</code></pre>`;
+  });
+}
+
 /** Render one post's raw Markdown. `postDir` is its folder below posts/, e.g. "ctf". */
 export function renderPost(raw: string, publicDir: string, postDir: string): RenderResult {
   const headings: Heading[] = [];
@@ -500,8 +526,8 @@ export function renderPost(raw: string, publicDir: string, postDir: string): Ren
   } finally {
     console.warn = warn;
   }
-  html = enhanceImages(html, publicDir, postDir)
-    .replace(/<table>/g, '<div class="table-wrap"><table>')
+  html = enhanceCodeBlocks(enhanceImages(html, publicDir, postDir))
+    .replace(/<table>/g, '<div class="table-wrap" role="region" aria-label="Scrollable table" tabindex="0"><table>')
     .replace(/<\/table>/g, '</table></div>');
 
   const words = body

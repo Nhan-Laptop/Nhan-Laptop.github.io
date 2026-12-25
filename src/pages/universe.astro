@@ -6,6 +6,7 @@ import { url, CATEGORIES, CATEGORY_ORDER, formatDate } from '../lib/site';
 const posts = await getSummaries();
 const data = posts.map((p) => ({ id: p.id, t: p.title, h: p.href, c: p.category, d: p.date, s: p.summary, g: p.tags, m: p.minutes }));
 const colors = Object.fromEntries(CATEGORY_ORDER.map((k) => [k, CATEGORIES[k].color]));
+const counts = Object.fromEntries(CATEGORY_ORDER.map((k) => [k, posts.filter((p) => p.category === k).length]));
 ---
 
 <Base
@@ -16,6 +17,7 @@ const colors = Object.fromEntries(CATEGORY_ORDER.map((k) => [k, CATEGORIES[k].co
   footer={false}
   active="universe"
   bodyClass="overflow-hidden"
+  pageKind="universe"
 >
   <div class="fixed inset-0 bg-void">
     <picture data-poster class="absolute inset-0 size-full">
@@ -30,22 +32,37 @@ const colors = Object.fromEntries(CATEGORY_ORDER.map((k) => [k, CATEGORIES[k].co
       />
     </picture>
     <canvas data-galaxy class="absolute inset-0 size-full opacity-0 transition-opacity duration-[1400ms] cursor-grab" aria-hidden="true"></canvas>
-    <canvas data-dots class="pointer-events-none absolute inset-0 size-full" aria-hidden="true"></canvas>
     <div data-markers class="pointer-events-none absolute inset-0 overflow-hidden"></div>
   </div>
+
+  <!-- Focus reticle + hairline tether (desktop >= 1024px) -->
+  <svg class="star-reticle" data-reticle width="100%" height="100%" aria-hidden="true" focusable="false">
+    <g data-reticle-orb>
+      <circle class="reticle-orbit" r="28" />
+      <g class="reticle-ticks">
+        <line x1="0" y1="-25" x2="0" y2="-21" />
+        <line x1="25" y1="0" x2="21" y2="0" />
+        <line x1="0" y1="25" x2="0" y2="21" />
+        <line x1="-25" y1="0" x2="-21" y2="0" />
+      </g>
+    </g>
+    <line class="reticle-tether" data-reticle-tether x1="0" y1="0" x2="0" y2="0" />
+    <circle class="reticle-anchor" data-reticle-anchor cx="0" cy="0" r="2.5" />
+  </svg>
 
   <!-- Controls -->
   <div class="pointer-events-none fixed inset-x-0 top-[var(--header-h)] z-30">
     <div class="shell flex flex-wrap items-start justify-between gap-4 pt-4">
-      <div class="cosmic-scrim pointer-events-auto flex flex-col gap-3">
+      <div class="cosmic-scrim cosmic-scrim-map pointer-events-auto flex flex-col gap-3">
         <h1 class="text-3xl font-medium tracking-[-0.04em] sm:text-4xl">The universe map</h1>
         <p class="max-w-sm text-sm leading-relaxed text-mist">{posts.length} posts, one star each. Each topic follows its own spiral arm, oldest nearest the core.</p>
         <div class="chip-row flex flex-wrap gap-2" role="group" aria-label="Show topics">
           {
             CATEGORY_ORDER.map((k) => (
-              <button type="button" class="chip chip-toggle backdrop-blur-md" data-filter={k} aria-pressed="true">
+              <button type="button" class="chip chip-toggle backdrop-blur-md" data-filter={k} aria-pressed="true" aria-label={`${CATEGORIES[k].plural}: ${counts[k]} posts`}>
                 <span class="dot size-1.5" style={`color:${CATEGORIES[k].color}`} />
-                {CATEGORIES[k].plural}
+                <span>{CATEGORIES[k].plural}</span>
+                <span class="chip-count">{counts[k]}</span>
               </button>
             ))
           }
@@ -57,17 +74,29 @@ const colors = Object.fromEntries(CATEGORY_ORDER.map((k) => [k, CATEGORIES[k].co
 
   <div class="pointer-events-none fixed inset-x-0 bottom-0 z-30 pb-5">
     <div class="shell flex items-end justify-between gap-4">
-      <p class="cosmic-scrim hidden font-mono text-xs text-mist sm:block">Drag to orbit · scroll to zoom · click a star</p>
+      <div class="hud-pill celestial-hud hidden items-center gap-3 rounded-full px-4 py-2.5 sm:flex" aria-hidden="true">
+        <svg class="hud-compass size-7 shrink-0" viewBox="0 0 32 32" focusable="false">
+          <circle class="compass-arc" cx="16" cy="16" r="12.5" stroke-dasharray="52.4 26.1" transform="rotate(-150 16 16)" />
+          <g data-compass-rotor>
+            <line class="compass-tick" x1="16" y1="3" x2="16" y2="7.5" />
+            <circle class="compass-dot" cx="16" cy="16" r="1.4" />
+            <line class="compass-alt" x1="16" y1="29" x2="16" y2="24.5" />
+          </g>
+        </svg>
+        <span class="celestial-hud-text font-mono text-xs tabular-nums text-ink" data-hud-text>AZ 017° · EL 54°</span>
+      </div>
+      <p class="sr-only">Drag to orbit, scroll or pinch to zoom, and select a star for details.</p>
       <div class="pointer-events-auto ml-auto flex gap-2">
         <button type="button" data-zoom="in" class="grid size-11 place-items-center rounded-full border border-line bg-void/60 backdrop-blur-md hover:border-line-strong" aria-label="Zoom in">+</button>
         <button type="button" data-zoom="out" class="grid size-11 place-items-center rounded-full border border-line bg-void/60 backdrop-blur-md hover:border-line-strong" aria-label="Zoom out">−</button>
-        <button type="button" data-zoom="reset" class="rounded-full border border-line bg-void/60 px-4 text-sm backdrop-blur-md hover:border-line-strong" aria-label="Reset view">Reset</button>
+        <button type="button" data-zoom="reset" class="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-void/60 px-4 text-sm backdrop-blur-md hover:border-line-strong" aria-label="Reset view">Reset</button>
       </div>
     </div>
   </div>
 
   <!-- Selected star -->
   <aside
+    id="star-card"
     data-card
     hidden
     aria-live="polite"

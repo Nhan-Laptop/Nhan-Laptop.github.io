@@ -89,6 +89,8 @@ export interface PointCloud {
   sizes: Float32Array;
   brightness: Float32Array;
   seeds: Float32Array;
+  /** vec2(freeOmega rad/s, armDrift bounded density-wave breathing) */
+  motion: Float32Array;
   count: number;
 }
 
@@ -99,11 +101,18 @@ function cloud(n: number): PointCloud {
     sizes: new Float32Array(n),
     brightness: new Float32Array(n),
     seeds: new Float32Array(n),
+    motion: new Float32Array(n * 2),
     count: 0,
   };
 }
 
-function push(c: PointCloud, x: number, y: number, z: number, rgb: [number, number, number], size: number, bright: number, seed: number) {
+function push(
+  c: PointCloud,
+  x: number, y: number, z: number,
+  rgb: [number, number, number],
+  size: number, bright: number, seed: number,
+  freeOmega = 0, armDrift = 0,
+) {
   const i = c.count++;
   c.positions[i * 3] = x;
   c.positions[i * 3 + 1] = y;
@@ -114,6 +123,8 @@ function push(c: PointCloud, x: number, y: number, z: number, rgb: [number, numb
   c.sizes[i] = size;
   c.brightness[i] = bright;
   c.seeds[i] = seed;
+  c.motion[i * 2] = freeOmega;
+  c.motion[i * 2 + 1] = armDrift;
 }
 
 const BAR_ANGLE = 0; // the bar lies along local X, arms start at its ends.
@@ -130,22 +141,23 @@ export function generateStars(count: number, seed = 7): PointCloud {
   const nHalo = Math.floor(count * 0.035);
   const nDisk = count - nBulge - nBar - nArms - nHalo;
 
-  // Bulge: old, warm, dense — r ∝ r² e^{-r/a}, flattened.
+  // Bulge: old, warm, dense — r ∝ r² e^{-r/a}, flattened. Axially symmetric free differential swirl.
   for (let i = 0; i < nBulge; i++) {
     const r = 1.35 * -Math.log(R.next() * R.next() * R.next() + 1e-9);
     const u = R.next() * 2 - 1;
     const phi = R.next() * Math.PI * 2;
     const s = Math.sqrt(1 - u * u);
-    push(c, r * s * Math.cos(phi), r * u * 0.62, r * s * Math.sin(phi), kelvinToRgb(temp(3000, 5400)), 0.15 + R.next() * 0.09, lum(5) * 0.75, R.next());
+    const omega = 0.085 - 0.04 * Math.min(1, r / 6);
+    push(c, r * s * Math.cos(phi), r * u * 0.62, r * s * Math.sin(phi), kelvinToRgb(temp(3000, 5400)), 0.15 + R.next() * 0.09, lum(5) * 0.75, R.next(), omega, 0);
   }
-  // Bar: elongated triaxial Gaussian.
+  // Bar: elongated triaxial Gaussian. Locked to the rotating density wave (bounded breathing only).
   for (let i = 0; i < nBar; i++) {
     const x = R.gauss() * 4.6;
     const y = R.gauss() * 0.9;
     const z = R.gauss() * 1.55;
     const ca = Math.cos(BAR_ANGLE);
     const sa = Math.sin(BAR_ANGLE);
-    push(c, x * ca - z * sa, y, x * sa + z * ca, kelvinToRgb(temp(3200, 6000)), 0.16 + R.next() * 0.1, lum(5), R.next());
+    push(c, x * ca - z * sa, y, x * sa + z * ca, kelvinToRgb(temp(3200, 6000)), 0.16 + R.next() * 0.1, lum(5), R.next(), 0, 0.78 + R.next() * 0.34);
   }
 
   // OB associations: knots of young stars along the arms.
@@ -176,20 +188,24 @@ export function generateStars(count: number, seed = 7): PointCloud {
     }
     const hot = R.next() < 0.55;
     const k = hot ? temp(7500, 30000) : temp(3800, 7500);
-    push(c, x, y, z, kelvinToRgb(k), 0.13 + R.next() * 0.12, lum(hot ? 5 : 7) * (hot ? 1.45 : 1), R.next());
+    push(c, x, y, z, kelvinToRgb(k), 0.13 + R.next() * 0.12, lum(hot ? 5 : 7) * (hot ? 1.45 : 1), R.next(), 0, 0.78 + R.next() * 0.34);
   }
 
-  // Disk: exponential, flaring; a third of it hugs the arms.
+  // Disk: exponential, flaring; arm-hugging third stays locked to the spiral, the axisymmetric
+  // field disk lags gently (inner less negative than outer — true differential shear).
   for (let i = 0; i < nDisk; i++) {
     let r = DISK_SCALE * -Math.log(R.next() * R.next() + 1e-9) + 1.5;
     while (r > R_MAX + 8) r = DISK_SCALE * -Math.log(R.next() * R.next() + 1e-9) + 1.5;
     let th = R.next() * Math.PI * 2;
-    if (R.next() < 0.33 && r > R0) {
+    const armHug = r > R0 && R.next() < 0.33;
+    if (armHug) {
       const arm = Math.floor(R.next() * 4);
       th = armAngle(arm, r) + R.gauss() * 0.35;
     }
     const h = 0.32 * (1 + r / 28);
-    push(c, r * Math.cos(th), R.gauss() * h, r * Math.sin(th), kelvinToRgb(temp(2900, 6800)), 0.12 + R.next() * 0.1, lum(8) * 0.9, R.next());
+    const freeOmega = armHug ? 0 : -(0.008 + 0.010 * Math.min(1, r / 44));
+    const armDrift = armHug ? 0.78 + R.next() * 0.34 : 0;
+    push(c, r * Math.cos(th), R.gauss() * h, r * Math.sin(th), kelvinToRgb(temp(2900, 6800)), 0.12 + R.next() * 0.1, lum(8) * 0.9, R.next(), freeOmega, armDrift);
   }
 
   // Halo + globular clusters.
@@ -204,12 +220,14 @@ export function generateStars(count: number, seed = 7): PointCloud {
   }
   for (let i = 0; i < nHalo; i++) {
     let x: number, y: number, z: number;
+    let hr = 1;
     if (i < nGlobular) {
       const g = clusters[i % clusters.length];
       const s = 0.12 + Math.abs(R.gauss()) * 0.18;
       x = g[0] + R.gauss() * s;
       y = g[1] + R.gauss() * s;
       z = g[2] + R.gauss() * s;
+      hr = Math.hypot(g[0], g[1], g[2]);
     } else {
       const r = 6 + Math.pow(R.next(), 0.6) * 80;
       const u = R.next() * 2 - 1;
@@ -218,8 +236,10 @@ export function generateStars(count: number, seed = 7): PointCloud {
       x = r * s * Math.cos(phi);
       y = r * u * 0.7;
       z = r * s * Math.sin(phi);
+      hr = r;
     }
-    push(c, x, y, z, kelvinToRgb(temp(3200, 5600)), 0.14, lum(6) * 0.8, R.next());
+    const haloOmega = -(0.008 + 0.010 * Math.min(1, hr / 70));
+    push(c, x, y, z, kelvinToRgb(temp(3200, 5600)), 0.14, lum(6) * 0.8, R.next(), haloOmega, 0);
   }
   return c;
 }
@@ -280,7 +300,8 @@ export function generateDust(count: number, seed = 23): PointCloud {
   const put = (x: number, y: number, z: number, size: number, a: number) => {
     if (c.count >= count) return;
     const tone = 0.6 + R.next() * 0.4;
-    push(c, x, y, z, [0.022 * tone, 0.015 * tone, 0.011 * tone], size, a, R.next());
+    // Dust lanes & spurs stay locked to the spiral density wave with bounded breathing only.
+    push(c, x, y, z, [0.022 * tone, 0.015 * tone, 0.011 * tone], size, a, R.next(), 0, 0.78 + R.next() * 0.34);
   };
 
   const lanes = Math.floor(count * 0.7);

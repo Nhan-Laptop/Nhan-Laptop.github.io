@@ -1,7 +1,26 @@
-/* Article enhancements: reading progress, TOC scroll-spy, code copy, image lightbox. */
+/* Article enhancements: reading progress, TOC scroll-spy, code copy, copy link, image lightbox. */
 
 const article = document.querySelector<HTMLElement>('[data-article]');
 const bar = document.querySelector<HTMLElement>('[data-progress]');
+const isApple = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
+const copyFallbackLabel = isApple ? 'Press ⌘C' : 'Press Ctrl+C';
+
+let toastTimer = 0;
+function showToast(message: string) {
+  let toast = document.getElementById('cmd-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'cmd-toast';
+    toast.className = 'cmd-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    document.body.append(toast);
+  }
+  toast.textContent = message;
+  toast.classList.add('is-visible');
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => toast?.classList.remove('is-visible'), 2200);
+}
 
 /* 1. Perform all DOM writes FIRST (zero interleaved read-write forced reflows). */
 if (article) {
@@ -12,19 +31,13 @@ if (article) {
   copyStatus.setAttribute('data-copy-status', '');
   document.body.append(copyStatus);
 
-  article.querySelectorAll('pre > code').forEach((code) => {
-    const pre = code.parentElement!;
-    const lang = [...code.classList].find((c) => c.startsWith('language-'))?.slice(9) || 'text';
-    const codeBar = document.createElement('div');
-    codeBar.className = 'code-bar';
-    const label = document.createElement('span');
-    label.textContent = lang;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'code-copy';
-    btn.textContent = 'Copy';
-    btn.setAttribute('aria-label', `Copy ${lang} code`);
+  // Copy buttons are server-rendered in markdown.ts; bind behavior only.
+  article.querySelectorAll<HTMLButtonElement>('.code-bar .code-copy').forEach((btn) => {
+    const code = btn.closest('pre')?.querySelector('code');
+    if (!code) return;
+    let resetTimer = 0;
     btn.addEventListener('click', async () => {
+      window.clearTimeout(resetTimer);
       try {
         await navigator.clipboard.writeText(code.textContent || '');
         btn.textContent = 'Copied';
@@ -33,17 +46,48 @@ if (article) {
         setTimeout(() => {
           copyStatus.textContent = 'Code copied';
         }, 30);
-        setTimeout(() => {
+        resetTimer = window.setTimeout(() => {
           btn.textContent = 'Copy';
           btn.removeAttribute('data-copied');
           copyStatus.textContent = '';
         }, 1600);
       } catch {
-        btn.textContent = 'Press ⌘C';
+        btn.textContent = copyFallbackLabel;
+        resetTimer = window.setTimeout(() => {
+          btn.textContent = 'Copy';
+        }, 1800);
       }
     });
-    codeBar.append(label, btn);
-    pre.prepend(codeBar);
+  });
+}
+
+/* Copy article link (reuses the shared toast + aria-live status). */
+const copyLinkBtn = document.querySelector<HTMLButtonElement>('[data-copy-link]');
+if (copyLinkBtn) {
+  let resetTimer = 0;
+  copyLinkBtn.addEventListener('click', async () => {
+    const label = copyLinkBtn.querySelector<HTMLElement>('[data-copy-link-label]');
+    const status = document.querySelector<HTMLElement>('[data-copy-status]');
+    window.clearTimeout(resetTimer);
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      copyLinkBtn.setAttribute('data-copied', '');
+      if (label) label.textContent = 'Copied';
+      if (status) {
+        status.textContent = '';
+        setTimeout(() => {
+          status.textContent = 'Article link copied';
+        }, 30);
+      }
+      showToast('Article link copied.');
+      resetTimer = window.setTimeout(() => {
+        copyLinkBtn.removeAttribute('data-copied');
+        if (label) label.textContent = 'Copy link';
+        if (status) status.textContent = '';
+      }, 1600);
+    } catch {
+      showToast('Could not copy link.');
+    }
   });
 }
 
@@ -51,10 +95,11 @@ if (article) {
 const box = document.querySelector<HTMLDialogElement>('[data-lightbox]');
 const boxClose = box?.querySelector<HTMLButtonElement>('[data-lightbox-close]');
 let lastTrigger: HTMLElement | null = null;
+const IMAGE_HREF_RE = /\.(?:png|webp|jpe?g|svg|gif)(?:[?#].*)?$/i;
 
-function openLightbox(img: HTMLImageElement) {
+function openLightbox(img: HTMLImageElement, trigger: HTMLElement = img) {
   if (!box) return;
-  lastTrigger = img;
+  lastTrigger = trigger;
   let boxImg = box.querySelector('img');
   if (!boxImg) {
     boxImg = document.createElement('img');
@@ -83,8 +128,21 @@ article?.querySelectorAll<HTMLImageElement>('img').forEach((img) => {
 });
 
 article?.addEventListener('click', (e) => {
-  const img = (e.target as HTMLElement).closest('img');
-  if (!img || !box || img.closest('a')) return;
+  if (!box) return;
+  const target = e.target as HTMLElement;
+  // Proof figures wrap their image in a raw-image link: open the lightbox instead of leaving the page.
+  const proofAnchor = target.closest<HTMLAnchorElement>('figure.proof-figure a');
+  if (proofAnchor) {
+    const href = proofAnchor.getAttribute('href') || '';
+    const proofImg = proofAnchor.querySelector('img');
+    if (proofImg && IMAGE_HREF_RE.test(href)) {
+      e.preventDefault();
+      openLightbox(proofImg as HTMLImageElement, proofAnchor);
+    }
+    return;
+  }
+  const img = target.closest('img');
+  if (!img || img.closest('a')) return;
   openLightbox(img as HTMLImageElement);
 });
 
@@ -97,13 +155,26 @@ box?.addEventListener('click', (event) => {
 box?.addEventListener('close', () => {
   const trigger = lastTrigger;
   lastTrigger = null;
-  if (trigger && trigger.isConnected) trigger.focus();
+  if (trigger && trigger.isConnected) trigger.focus({ preventScroll: true });
 });
 
 /* 2. Batched geometry measurement + zero-reflow scroll handler for progress & TOC spy. */
-const links = new Map<string, HTMLElement>();
-document.querySelectorAll<HTMLElement>('[data-toc-link]').forEach((a) => links.set(a.dataset.tocLink!, a));
-const headings = [...links.keys()].map((id) => document.getElementById(id)).filter(Boolean) as HTMLElement[];
+const linkLists = new Map<string, HTMLElement[]>();
+document.querySelectorAll<HTMLElement>('[data-toc-link]').forEach((a) => {
+  const key = a.dataset.tocLink!;
+  const list = linkLists.get(key);
+  if (list) list.push(a);
+  else linkLists.set(key, [a]);
+});
+const headings = [...linkLists.keys()].map((id) => document.getElementById(id)).filter(Boolean) as HTMLElement[];
+
+// Close the compact mobile/tablet TOC after jumping to a section.
+document.querySelectorAll<HTMLAnchorElement>('[data-mobile-toc] a[href^="#"]').forEach((a) => {
+  a.addEventListener('click', () => {
+    const details = a.closest('details');
+    if (details) details.open = false;
+  });
+});
 
 let articleTop = 0;
 let articleTotal = 1;
@@ -173,16 +244,38 @@ function updateOnScroll() {
       }
     }
     if (id && id !== current) {
-      const previous = links.get(current);
-      previous?.removeAttribute('data-active');
-      previous?.removeAttribute('aria-current');
-      const next = links.get(id);
-      next?.setAttribute('data-active', '');
-      next?.setAttribute('aria-current', 'location');
-      if (next) keepTocLinkVisible(next);
+      const previous = linkLists.get(current) || [];
+      for (const el of previous) {
+        el.removeAttribute('data-active');
+        el.removeAttribute('aria-current');
+      }
+      const nextLinks = linkLists.get(id) || [];
+      for (const next of nextLinks) {
+        next.setAttribute('data-active', '');
+        next.setAttribute('aria-current', 'location');
+        keepTocLinkVisible(next);
+      }
       current = id;
     }
   }
+}
+
+/* Horizontal scroll fade affordance for display math, tables and code blocks. */
+const scrollFadeEls = [
+  ...document.querySelectorAll<HTMLElement>('.prose-galaxy .katex-display, .prose-galaxy .table-wrap, .prose-galaxy pre > code'),
+];
+function updateScrollFade(el: HTMLElement) {
+  const max = el.scrollWidth - el.clientWidth;
+  const right = max > 1 && el.scrollLeft < max - 2;
+  const left = max > 1 && el.scrollLeft > 2;
+  el.toggleAttribute('data-fade-right', right);
+  el.toggleAttribute('data-fade-left', left);
+}
+function updateAllScrollFades() {
+  for (const el of scrollFadeEls) updateScrollFade(el);
+}
+for (const el of scrollFadeEls) {
+  el.addEventListener('scroll', () => updateScrollFade(el), { passive: true });
 }
 
 let measureRaf = 0;
@@ -192,6 +285,7 @@ const scheduleMeasure = () => {
     measureRaf = 0;
     measure();
     updateOnScroll();
+    updateAllScrollFades();
   });
 };
 

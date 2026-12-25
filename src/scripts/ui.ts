@@ -33,6 +33,21 @@ addEventListener('pageshow', (event) => {
   if (event.persisted) setMenu(false);
 });
 
+/* Top scrolled veil: only on fixed-background-free content pages (articles, archives). */
+const contentKind = document.documentElement.dataset.pageKind;
+if (contentKind === 'article' || contentKind === 'archive') {
+  const syncScrolled = () => {
+    const scrolled = window.scrollY > 28;
+    const next = scrolled ? 'true' : 'false';
+    if (document.documentElement.dataset.scrolled !== next) {
+      document.documentElement.dataset.scrolled = next;
+    }
+  };
+  syncScrolled();
+  addEventListener('scroll', syncScrolled, { passive: true });
+  addEventListener('pageshow', syncScrolled);
+}
+
 /* Reveal on scroll */
 const reveal = new IntersectionObserver(
   (entries) => {

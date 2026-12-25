@@ -72,7 +72,11 @@ function updateChrome(p: number) {
   const i = Math.min(sections.length - 1, Math.round(p));
   if (i !== lastChapter) {
     lastChapter = i;
-    rail.forEach((r, k) => r.toggleAttribute('data-active', k === i));
+    rail.forEach((r, k) => {
+      r.toggleAttribute('data-active', k === i);
+      if (k === i) r.setAttribute('aria-current', 'location');
+      else r.removeAttribute('aria-current');
+    });
     if (hudChapter) hudChapter.textContent = String(i + 1).padStart(2, '0');
     if (hudLabel) hudLabel.textContent = labels[i] || '';
     if (hudHint) hudHint.style.opacity = i === 0 ? '1' : '0';

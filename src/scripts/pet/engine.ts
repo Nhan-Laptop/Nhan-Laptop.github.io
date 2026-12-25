@@ -123,6 +123,8 @@ function emptyProjectile(): Projectile {
 
 export class PixelPetEngine {
   private bounds: Bounds;
+  private exclusions: Bounds[] = [];
+  private parked = false;
   private x = 0;
   private y = 0;
   private vx = 0;
@@ -177,18 +179,109 @@ export class PixelPetEngine {
     this.reducedMotion = value;
   }
 
+  /** Anchor-space rectangles the pet may never overlap (prose, TOC, star card). */
+  setExclusions(rects: Bounds[]): void {
+    this.exclusions = rects.map((r) => ({ ...r }));
+    const pos = this.resolveExclusions(this.x, this.y);
+    this.x = pos.x;
+    this.y = pos.y;
+    const { minX, maxX, minY, maxY } = this.bounds;
+    this.target.x = clamp(this.target.x, minX, maxX);
+    this.target.y = clamp(this.target.y, minY, maxY);
+    if (this.isBlocked(this.target.x, this.target.y)) this.target = { x: this.x, y: this.y };
+    if (this.projectile.active) {
+      const t = this.resolveExclusions(this.projectile.targetX, this.projectile.targetY);
+      this.projectile.targetX = t.x;
+      this.projectile.targetY = t.y;
+    }
+  }
+
+  /** Quietly tuck the pet into a corner and sleep there until unpark() or throwStar(). */
+  parkAt(x: number, y: number): void {
+    const pos = this.resolveExclusions(x, y);
+    this.x = pos.x;
+    this.y = pos.y;
+    this.vx = 0;
+    this.vy = 0;
+    this.target = { x: this.x, y: this.y };
+    this.state = 'sleep';
+    this.stateElapsed = 0;
+    this.stateDuration = Number.POSITIVE_INFINITY;
+    this.parked = true;
+    this.dragging = false;
+    this.dragTiltDeg = 0;
+    this.projectile.active = false;
+    this.settleRemaining = 0;
+    this.celebrateRemaining = 0;
+    this.afterCelebration = false;
+    this.swipeRemaining = 0;
+  }
+
+  unpark(): void {
+    if (!this.parked) return;
+    this.parked = false;
+    this.state = 'idle';
+    this.stateElapsed = 0;
+    this.stateDuration = randomRange(2.2, 4.8);
+    this.target = { x: this.x, y: this.y };
+  }
+
+  isBlocked(x: number, y: number): boolean {
+    return this.exclusions.some((e) => x > e.minX && x < e.maxX && y > e.minY && y < e.maxY);
+  }
+
+  private resolveExclusions(x: number, y: number): Vec2 {
+    const { minX, maxX, minY, maxY } = this.bounds;
+    let px = x;
+    let py = y;
+    for (let pass = 0; pass < 4; pass++) {
+      let moved = false;
+      for (const e of this.exclusions) {
+        if (px > e.minX && px < e.maxX && py > e.minY && py < e.maxY) {
+          // Try every edge, keeping only candidates that stay inside bounds AND clear this exclusion.
+          const candidates: { x: number; y: number; d: number }[] = [];
+          const push = (cx: number, cy: number) => {
+            const bx = clamp(cx, minX, maxX);
+            const by = clamp(cy, minY, maxY);
+            const stillInside = bx > e.minX && bx < e.maxX && by > e.minY && by < e.maxY;
+            if (stillInside) return;
+            candidates.push({ x: bx, y: by, d: Math.hypot(bx - px, by - py) });
+          };
+          push(e.minX, py);
+          push(e.maxX, py);
+          push(px, e.minY);
+          push(px, e.maxY);
+          if (candidates.length === 0) continue;
+          candidates.sort((a, b) => a.d - b.d);
+          px = candidates[0].x;
+          py = candidates[0].y;
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    return { x: clamp(px, minX, maxX), y: clamp(py, minY, maxY) };
+  }
+
   clampToBounds(bounds: Bounds): void {
     this.bounds = sanitizeBounds(bounds);
     const { minX, maxX, minY, maxY } = this.bounds;
     this.x = clamp(this.x, minX, maxX);
     this.y = clamp(this.y, minY, maxY);
+    const resolved = this.resolveExclusions(this.x, this.y);
+    this.x = resolved.x;
+    this.y = resolved.y;
     this.target.x = clamp(this.target.x, minX, maxX);
     this.target.y = clamp(this.target.y, minY, maxY);
+    if (this.isBlocked(this.target.x, this.target.y)) this.target = { x: this.x, y: this.y };
 
     const p = this.projectile;
     if (p.active) {
       p.targetX = clamp(p.targetX, minX, maxX);
       p.targetY = clamp(p.targetY, minY, maxY);
+      const rt = this.resolveExclusions(p.targetX, p.targetY);
+      p.targetX = rt.x;
+      p.targetY = rt.y;
       p.x = clamp(p.x, minX, maxX);
       p.y = clamp(p.y, minY, Math.max(minY, p.targetY));
       if (p.landed) {
@@ -253,20 +346,23 @@ export class PixelPetEngine {
 
   throwStar(targetX?: number, targetY?: number): void {
     const { minX, maxX, minY, maxY } = this.bounds;
-    const tx = clamp(
+    let tx = clamp(
       targetX !== undefined && Number.isFinite(targetX)
         ? targetX
         : randomRange(minX + 16, maxX - 16),
       minX,
       maxX,
     );
-    const ty = clamp(
+    let ty = clamp(
       targetY !== undefined && Number.isFinite(targetY)
         ? targetY
         : randomRange(minY + 16, maxY - 16),
       minY,
       maxY,
     );
+    const resolvedTarget = this.resolveExclusions(tx, ty);
+    tx = resolvedTarget.x;
+    ty = resolvedTarget.y;
 
     const midX = (minX + maxX) / 2;
     const startX = tx > midX ? Math.min(maxX, minX + 14) : Math.max(minX, maxX - 14);
@@ -307,6 +403,8 @@ export class PixelPetEngine {
       targetY: ty,
     };
 
+    this.parked = false;
+    this.dragging = false;
     this.swipeRemaining = 0;
     this.celebrateRemaining = 0;
     this.settleRemaining = 0;
@@ -322,6 +420,7 @@ export class PixelPetEngine {
   }
 
   beginDrag(): void {
+    this.parked = false;
     this.dragging = true;
     this.dragTiltDeg = 0;
     this.dragLastX = this.x;
@@ -361,11 +460,12 @@ export class PixelPetEngine {
 
     const nx = clamp(x, minX, maxX);
     const ny = clamp(y, minY, maxY);
-    const dx = nx - this.x;
-    this.x = nx;
-    this.y = ny;
-    this.target.x = nx;
-    this.target.y = ny;
+    const resolved = this.resolveExclusions(nx, ny);
+    const dx = resolved.x - this.x;
+    this.x = resolved.x;
+    this.y = resolved.y;
+    this.target.x = resolved.x;
+    this.target.y = resolved.y;
     if (Math.abs(dx) > 0.75) this.facing = dx >= 0 ? 1 : -1;
   }
 
@@ -377,6 +477,9 @@ export class PixelPetEngine {
     const { minX, maxX, minY, maxY } = this.bounds;
     this.x = clamp(this.x, minX, maxX);
     this.y = clamp(this.y, minY, maxY);
+    const resolved = this.resolveExclusions(this.x, this.y);
+    this.x = resolved.x;
+    this.y = resolved.y;
     this.target = { x: this.x, y: this.y };
     this.vx = 0;
     this.vy = 0;
@@ -392,7 +495,7 @@ export class PixelPetEngine {
   }
 
   update(dt: number): EngineSnapshot {
-    if (this.dragging) return this.getSnapshot();
+    if (this.dragging || this.parked) return this.getSnapshot();
     if (!Number.isFinite(dt) || dt <= 0) return this.getSnapshot();
     const step = Math.min(dt, MAX_DT);
 
@@ -687,6 +790,14 @@ export class PixelPetEngine {
     this.x = nx;
     this.y = ny;
 
+    const resolved = this.resolveExclusions(this.x, this.y);
+    if (resolved.x !== this.x || resolved.y !== this.y) {
+      this.x = resolved.x;
+      this.y = resolved.y;
+      if (edgeMode === 'waypoint') this.target = this.chooseWaypoint(1);
+      return;
+    }
+
     if (hitEdge && edgeMode === 'waypoint') {
       this.target = this.chooseWaypoint(1);
     }
@@ -707,11 +818,12 @@ export class PixelPetEngine {
     let best: Vec2 = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
     let bestDist = -1;
 
-    for (let i = 0; i < 18; i += 1) {
+    for (let i = 0; i < 24; i += 1) {
       const candidate = {
         x: randomRange(minX + padX, maxX - padX),
         y: randomRange(minY + padY, maxY - padY),
       };
+      if (this.isBlocked(candidate.x, candidate.y)) continue;
       const dist = Math.hypot(candidate.x - this.x, candidate.y - this.y);
       if (dist >= minDist) return candidate;
       if (dist > bestDist) {
@@ -725,7 +837,7 @@ export class PixelPetEngine {
       { x: maxX - padX, y: minY + padY },
       { x: minX + padX, y: maxY - padY },
       { x: maxX - padX, y: maxY - padY },
-    ];
+    ].filter((c) => !this.isBlocked(c.x, c.y));
     let farthest = best;
     let farthestDist = bestDist;
     for (const corner of corners) {

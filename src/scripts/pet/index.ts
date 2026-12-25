@@ -16,6 +16,24 @@ interface PetAssetCache {
   full: boolean;
 }
 
+type PetPageKind = 'home' | 'universe' | 'article' | 'archive';
+type PetLayoutMode = 'free' | 'article-roam' | 'parked' | 'collapsed';
+
+interface ScreenRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+interface PetLayout {
+  mode: PetLayoutMode;
+  bounds: Bounds;
+  exclusions: Bounds[];
+  parked?: { x: number; y: number };
+  inert?: boolean;
+}
+
 function loadPrefs(): PetPrefs {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -112,27 +130,39 @@ function bootPet(): void {
   let reducedStarActive = false;
   let reducedStarTimer = 0;
 
-  const isUniversePage =
-    /\/universe\.html$/.test(window.location.pathname) ||
-    Boolean(document.querySelector('[data-list-toggle]'));
-  const isHomePage =
-    !isUniversePage &&
-    Boolean(document.querySelector('[data-chapter]')) &&
-    Boolean(document.querySelector('canvas[data-galaxy]'));
+  const pageKind: PetPageKind = (() => {
+    const attr = document.documentElement.dataset.pageKind;
+    if (attr === 'home' || attr === 'universe' || attr === 'article' || attr === 'archive') return attr;
+    const fallbackUniverse =
+      /\/universe\.html$/.test(window.location.pathname) || Boolean(document.querySelector('[data-list-toggle]'));
+    if (fallbackUniverse) return 'universe';
+    const fallbackHome =
+      Boolean(document.querySelector('[data-chapter]')) && Boolean(document.querySelector('canvas[data-galaxy]'));
+    return fallbackHome ? 'home' : 'archive';
+  })();
+  const isArticlePage = pageKind === 'article';
+  const isUniversePage = pageKind === 'universe';
+  const isHomePage = pageKind === 'home';
+  const summonRequested = headerTrigger?.hasAttribute('data-pet-summon-requested') === true;
+  headerTrigger?.removeAttribute('data-pet-summon-requested');
+  let readingSummoned = summonRequested;
+  let layoutMode: PetLayoutMode = 'free';
 
   function measureSafeBottom(): number {
     const value = window.getComputedStyle(root).getPropertyValue('--pet-safe-bottom');
     return parseFloat(value) || 0;
   }
 
+  function headerHeight(): number {
+    return parseFloat(window.getComputedStyle(document.documentElement).getPropertyValue('--header-h')) || 72;
+  }
+
   function computeBounds(): Bounds {
     const vw = document.documentElement.clientWidth;
     const vh = window.innerHeight;
-    const rootStyle = window.getComputedStyle(document.documentElement);
-    const headerH = parseFloat(rootStyle.getPropertyValue('--header-h')) || 72;
     const minX = 44;
     const maxX = Math.max(minX, vw - 44);
-    const minY = headerH + 76;
+    const minY = headerHeight() + 76;
     const maxY = Math.max(minY, vh - 24 - safeBottom);
     return { minX, maxX, minY, maxY };
   }
@@ -142,6 +172,170 @@ function bootPet(): void {
     const fallbackH = document.documentElement.clientWidth < 640 ? 48 : 58;
     actorW = actor.offsetWidth || fallbackW;
     actorH = actor.offsetHeight || fallbackH;
+  }
+
+  function visibleRect(el: Element | null): ScreenRect | null {
+    if (!el) return null;
+    const h = el as HTMLElement;
+    if (h.hidden) return null;
+    const cs = window.getComputedStyle(h);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return null;
+    const r = h.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return null;
+    return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+  }
+
+  function expandRect(r: ScreenRect, pad: number): ScreenRect {
+    return { left: r.left - pad, top: r.top - pad, right: r.right + pad, bottom: r.bottom + pad };
+  }
+
+  function rectsOverlap(a: ScreenRect, b: ScreenRect): boolean {
+    return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  }
+
+  function actorRectAt(x: number, y: number): ScreenRect {
+    return { left: x - actorW / 2, top: y - actorH, right: x + actorW / 2, bottom: y };
+  }
+
+  function anchorExclusion(r: ScreenRect): Bounds {
+    // Anchor (feet) is blocked while the actor box would overlap screen rect `r`.
+    return { minX: r.left - actorW / 2, maxX: r.right + actorW / 2, minY: r.top, maxY: r.bottom + actorH };
+  }
+
+  function findParkedSpot(
+    vw: number,
+    vh: number,
+    safeBottomNow: number,
+    minY: number,
+    safeRects: ScreenRect[],
+    headerH: number,
+  ): { x: number; y: number } {
+    const rightMargin = 18;
+    const bottomMargin = 18;
+    const edge = 8;
+    const maxX = Math.max(actorW / 2 + edge, vw - rightMargin - actorW / 2);
+    const minX = actorW / 2 + edge;
+    const baseY = Math.max(minY, vh - bottomMargin - safeBottomNow);
+    const fits = (x: number, y: number) => {
+      const ar = actorRectAt(x, y);
+      if (ar.left < edge || ar.right > vw - edge || ar.bottom > vh - safeBottomNow - edge) return false;
+      if (ar.top < headerH + 56) return false;
+      return safeRects.every((r) => !rectsOverlap(ar, r));
+    };
+    // Preferred: bottom-right corner (18px / 18px), sliding left along the bottom only if needed.
+    for (let x = maxX; x >= minX; x -= 4) {
+      if (fits(x, baseY)) return { x, y: baseY };
+    }
+    // Then hug the lowest clear row above.
+    for (let y = baseY; y >= minY; y -= 8) {
+      for (let x = maxX; x >= minX; x -= 6) {
+        if (fits(x, y)) return { x, y };
+      }
+    }
+    return { x: maxX, y: baseY };
+  }
+
+  function computeLayout(): PetLayout {
+    const vw = document.documentElement.clientWidth;
+    const vh = window.innerHeight;
+    const headerH = headerHeight();
+    const safeBottomNow = measureSafeBottom();
+    const minY = headerH + 76;
+    const maxY = Math.max(minY, vh - 24 - safeBottomNow);
+    const edge = 8;
+    const baseMinX = edge + actorW / 2;
+    const baseMaxX = Math.max(baseMinX, vw - edge - actorW / 2);
+    const baseBounds: Bounds = { minX: baseMinX, maxX: baseMaxX, minY, maxY };
+
+    const dockRect = visibleRect(dock);
+    const dockPadRect = dockRect ? expandRect(dockRect, 8) : null;
+
+    if (isArticlePage) {
+      if (vw < 1280) {
+        if (!readingSummoned) return { mode: 'collapsed', bounds: baseBounds, exclusions: [] };
+        const x = Math.max(baseMinX, vw - 16 - actorW / 2);
+        const y = Math.max(minY, vh - 16 - safeBottomNow);
+        const parkedBounds: Bounds = { ...baseBounds, maxY: Math.max(minY, vh - 16 - safeBottomNow) };
+        return { mode: 'parked', bounds: parkedBounds, exclusions: [], parked: { x, y }, inert: false };
+      }
+      const articleRect = visibleRect(document.getElementById('markdownRoot'));
+      const tocRect = visibleRect(document.querySelector('.toc-nav'));
+      const safeRects: ScreenRect[] = [];
+      if (articleRect) safeRects.push(expandRect(articleRect, 20));
+      if (tocRect) safeRects.push(expandRect(tocRect, 20));
+      if (dockPadRect) safeRects.push(dockPadRect);
+      const exclusions = safeRects.map(anchorExclusion);
+      const rightEdge = Math.max(articleRect?.right ?? 0, tocRect?.right ?? 0);
+      const gutterLeft = rightEdge + 20;
+      const gutterWidth = vw - gutterLeft;
+      const canRoam = !reduced && gutterWidth >= 88 && gutterWidth >= actorW + 16;
+      if (canRoam) {
+        const minX = Math.min(vw, gutterLeft + actorW / 2 + 4);
+        const maxX = Math.max(minX, vw - 12 - actorW / 2);
+        if (minX <= maxX) {
+          return { mode: 'article-roam', bounds: { minX, maxX, minY, maxY }, exclusions };
+        }
+      }
+      const spot = findParkedSpot(vw, vh, safeBottomNow, minY, safeRects, headerH);
+      const parkedBounds: Bounds = { ...baseBounds, maxY: Math.max(minY, vh - 18 - safeBottomNow) };
+      return { mode: 'parked', bounds: parkedBounds, exclusions, parked: spot, inert: true };
+    }
+
+    if (pageKind === 'archive' && vw < 768) {
+      if (!readingSummoned) return { mode: 'collapsed', bounds: baseBounds, exclusions: [] };
+      const x = Math.max(baseMinX, vw - 16 - actorW / 2);
+      const y = Math.max(minY, vh - 16 - safeBottomNow);
+      const parkedBounds: Bounds = { ...baseBounds, maxY: Math.max(minY, vh - 16 - safeBottomNow) };
+      return { mode: 'parked', bounds: parkedBounds, exclusions: [], parked: { x, y }, inert: false };
+    }
+
+    const exclusions: Bounds[] = [];
+    if (dockPadRect) exclusions.push(anchorExclusion(dockPadRect));
+    if (isUniversePage) {
+      const card = visibleRect(document.querySelector('#star-card:not([hidden]), [data-card]:not([hidden])'));
+      if (card) exclusions.push(anchorExclusion(expandRect(card, 8)));
+    }
+    return { mode: 'free', bounds: baseBounds, exclusions };
+  }
+
+  function canPersistPosition(): boolean {
+    return layoutMode === 'free' || layoutMode === 'article-roam';
+  }
+
+  function applyLayout(): void {
+    measureActor();
+    safeBottom = measureSafeBottom();
+    const next = computeLayout();
+    layoutMode = next.mode;
+    currentBounds = next.bounds;
+    engine.clampToBounds(next.bounds);
+    engine.setExclusions(next.exclusions);
+
+    if (next.mode === 'collapsed') {
+      root.dataset.petReadingCollapsed = 'true';
+      document.documentElement.dataset.petReadingCollapsed = 'true';
+      root.removeAttribute('data-pet-parked');
+      stopLoop();
+      clearTransientFx();
+      setStarHidden(true);
+      actor.hidden = !prefs.enabled;
+      return;
+    }
+
+    root.removeAttribute('data-pet-reading-collapsed');
+    document.documentElement.removeAttribute('data-pet-reading-collapsed');
+    if (next.mode === 'parked' && next.parked) {
+      engine.parkAt(next.parked.x, next.parked.y);
+      if (next.inert) root.dataset.petParked = 'true';
+      else root.removeAttribute('data-pet-parked');
+    } else {
+      root.removeAttribute('data-pet-parked');
+      engine.unpark();
+    }
+    actor.hidden = !prefs.enabled;
+    render(engine.getSnapshot());
+    if (prefs.enabled && !reduced && !document.hidden) startLoop();
+    else stopLoop();
   }
 
   safeBottom = measureSafeBottom();
@@ -490,7 +684,7 @@ function bootPet(): void {
 
   function frame(now: number): void {
     rafId = 0;
-    if (!prefs.enabled || reduced || document.hidden || pointerDragging) return;
+    if (!prefs.enabled || reduced || document.hidden || pointerDragging || layoutMode === 'collapsed') return;
     // Gently throttle checks while completely stationary (idle/sleep, no active projectile/celebration).
     const stationary =
       (currentSnapshot.state === 'idle' || currentSnapshot.state === 'sleep') &&
@@ -509,12 +703,13 @@ function bootPet(): void {
   }
 
   function startLoop(): void {
-    if (rafId || pointerDragging || !prefs.enabled || reduced || document.hidden) return;
+    if (rafId || pointerDragging || !prefs.enabled || reduced || document.hidden || layoutMode === 'collapsed') return;
     lastFrame = 0;
     rafId = requestAnimationFrame(frame);
   }
 
   function persistPosition(): void {
+    if (!canPersistPosition()) return;
     prefs.x = currentSnapshot.x;
     prefs.y = currentSnapshot.y;
     savePrefs();
@@ -527,7 +722,7 @@ function bootPet(): void {
       actor.hidden = false;
       measureActor();
       render(engine.getSnapshot());
-      if (!reduced) startLoop();
+      if (!reduced && layoutMode !== 'collapsed') startLoop();
     } else {
       prefs.x = currentSnapshot.x;
       prefs.y = currentSnapshot.y;
@@ -554,6 +749,7 @@ function bootPet(): void {
   }
 
   function throwStarTo(targetX?: number, targetY?: number): void {
+    if (layoutMode === 'parked' || layoutMode === 'collapsed') return;
     const b = currentBounds;
     const x =
       targetX !== undefined && Number.isFinite(targetX)
@@ -615,14 +811,19 @@ function bootPet(): void {
     if (hidden) closePopover();
   }
 
-  const chromeObserver = new MutationObserver(() => syncChrome());
+  const chromeObserver = new MutationObserver((records) => {
+    syncChrome();
+    if (isUniversePage && records.some((r) => (r.target as HTMLElement).matches?.('[data-card], #star-card'))) {
+      applyLayout();
+    }
+  });
   document.querySelectorAll('dialog').forEach((el) => {
     chromeObserver.observe(el, {
       attributes: true,
       attributeFilter: ['open'],
     });
   });
-  document.querySelectorAll('#mobile-menu, [data-card], #star-list').forEach((el) => {
+  document.querySelectorAll('#mobile-menu, [data-card], #star-card, #star-list').forEach((el) => {
     chromeObserver.observe(el, {
       attributes: true,
       attributeFilter: ['hidden', 'style', 'class'],
@@ -668,11 +869,13 @@ function bootPet(): void {
     pointerDragging = false;
     engine.endDrag();
     const snapshot = engine.getSnapshot();
-    prefs.x = snapshot.x;
-    prefs.y = snapshot.y;
-    savePrefs();
+    if (canPersistPosition()) {
+      prefs.x = snapshot.x;
+      prefs.y = snapshot.y;
+      savePrefs();
+    }
     render(snapshot);
-    if (prefs.enabled && !reduced && !document.hidden) startLoop();
+    if (prefs.enabled && !reduced && !document.hidden && layoutMode !== 'collapsed') startLoop();
     return true;
   }
 
@@ -884,6 +1087,10 @@ function bootPet(): void {
   headerTrigger?.addEventListener('click', (e) => {
     e.stopPropagation();
     if (!popover) return;
+    if (root.dataset.petReadingCollapsed === 'true') {
+      readingSummoned = true;
+      applyLayout();
+    }
     if (popover.hidden && isOverlayOpen()) return;
     setPopover(popover.hidden);
   });
@@ -907,25 +1114,37 @@ function bootPet(): void {
     }
   });
 
-  window.addEventListener('scroll', () => closePopover(), { passive: true });
+  let scrollRaf = 0;
+  window.addEventListener(
+    'scroll',
+    () => {
+      closePopover();
+      if (!isArticlePage || document.documentElement.clientWidth < 1280 || scrollRaf) return;
+      scrollRaf = requestAnimationFrame(() => {
+        scrollRaf = 0;
+        applyLayout();
+      });
+    },
+    { passive: true },
+  );
 
-  /* Resize: rAF-throttled clamp */
+  /* Resize: rAF-throttled clamp + reading-safe layout refresh */
   window.addEventListener(
     'resize',
     () => {
       if (resizeRaf) return;
       resizeRaf = requestAnimationFrame(() => {
         resizeRaf = 0;
-        safeBottom = measureSafeBottom();
-        currentBounds = computeBounds();
-        engine.clampToBounds(currentBounds);
-        measureActor();
-        render(engine.getSnapshot());
-        startLoop();
+        applyLayout();
       });
     },
     { passive: true },
   );
+  if (document.fonts?.ready) {
+    void document.fonts.ready.then(() => {
+      if (!root.hidden) applyLayout();
+    });
+  }
 
   /* Reduced motion */
   motionQuery.addEventListener('change', (event) => {
@@ -937,11 +1156,10 @@ function bootPet(): void {
       clearTransientFx();
       setStarHidden(true);
       ensureStaticFrame(prefs.petId);
-      render(engine.getSnapshot());
+      applyLayout();
     } else {
       preloadPet(prefs.petId);
-      render(engine.getSnapshot());
-      if (prefs.enabled) startLoop();
+      applyLayout();
     }
   });
 
@@ -955,7 +1173,7 @@ function bootPet(): void {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       stopLoop();
-    } else if (prefs.enabled && !reduced) {
+    } else if (prefs.enabled && !reduced && layoutMode !== 'collapsed') {
       startLoop();
     }
   });
@@ -975,17 +1193,18 @@ function bootPet(): void {
     root.hidden = false;
     if (dock) dock.hidden = false;
     syncChrome();
-    if (prefs.enabled && !reduced) startLoop();
+    applyLayout();
   });
 
-  /* Initial wiring */
+  /* Initial wiring: apply layout mode before the first visible frame (zero pre-boot flash). */
   actor.hidden = !prefs.enabled;
   preloadPet(prefs.petId);
   if (reduced) ensureStaticFrame(prefs.petId);
   syncControls();
-  render(engine.getSnapshot());
   syncChrome();
-  if (prefs.enabled && !reduced) startLoop();
+  applyLayout();
+  if (summonRequested) setPopover(true);
+  document.documentElement.dataset.petReady = 'true';
 }
 
 bootPet();

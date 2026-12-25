@@ -170,6 +170,7 @@ varying vec3 vN;
 varying vec3 vWN;
 varying vec3 vWP;
 uniform float uFade;
+uniform vec3 uLanternPos;
 ${TONE_MAP_CHUNK}
 float h13(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);vec3 u=f*f*(3.-2.*f);return mix(mix(mix(h13(i),h13(i+vec3(1,0,0)),u.x),mix(h13(i+vec3(0,1,0)),h13(i+vec3(1,1,0)),u.x),u.y),mix(mix(h13(i+vec3(0,0,1)),h13(i+vec3(1,0,1)),u.x),mix(h13(i+vec3(0,1,1)),h13(i+vec3(1,1,1)),u.x),u.y),u.z);}
@@ -187,6 +188,12 @@ void main(){
   // Subtle cool starlight rim so the dark moonlet reads cleanly on obsidian void
   float fres=pow(1.-max(dot(WN,V),.0),3.0);
   col+=min(vec3(.434,.527,1.)*fres*(.10+.16*smoothstep(-.2,.5,dot(WN,L))),vec3(.22));
+  // Warm --color-star (#ffd093) lantern fill on the B-612 surface beneath the walker (<= 0.24 linear)
+  vec3 toLamp=uLanternPos-vWP;
+  float lampD2=dot(toLamp,toLamp);
+  vec3 lampL=toLamp*inversesqrt(max(lampD2,1e-4));
+  float fill=min(.14/(1.+lampD2*2.2),.24)*max(dot(WN,lampL),.15);
+  col+=min(vec3(1.,.631,.292)*fill,vec3(.24));
   gl_FragColor=vec4(applyLowTierOutput(col*uFade),1.);
 }`;
 
@@ -245,6 +252,7 @@ varying vec3 vWN;
 varying vec3 vWP;
 varying vec3 vLocal;
 uniform float uFade,uGazeGlow;
+uniform vec3 uLanternPos;
 ${TONE_MAP_CHUNK}
 ${EXPLORER_TOKENS_GLSL}
 void main(){
@@ -257,7 +265,12 @@ void main(){
   // Deep obsidian silhouette core + crisp luminous starlight/periwinkle rim (<= 0.42 linear)
   vec3 base=vec3(.008,.011,.024)*(.45+.55*coreLit);
   vec3 rim=min(mix(TOK_INK,TOK_NEBULA,.25)*fres*(.42+.48*coreLit)+TOK_AURORA*fres*uGazeGlow*.10,vec3(.42));
-  vec3 col=(base+rim)*mix(1.,1.18,uApplyToneMap);
+  // Warm --color-star (#ffd093) lantern fill onto cloak/helmet (<= 0.24 linear, below bloom threshold)
+  vec3 toLamp=uLanternPos-vWP;
+  float lampD2=dot(toLamp,toLamp);
+  vec3 lampL=toLamp*inversesqrt(max(lampD2,1e-4));
+  float fill=min(.18/(1.+lampD2*3.8),.24)*max(dot(N,lampL),.15);
+  vec3 col=(base+rim)*mix(1.,1.18,uApplyToneMap)+min(TOK_STAR*fill,vec3(.24));
   gl_FragColor=vec4(applyLowTierOutput(col*uFade),1.);
 }`;
 
@@ -689,6 +702,7 @@ export function createExplorerSystem(
   const WALKER_H = 1.08;
 
   let b612Mesh: THREE.Mesh | null = null;
+  let b612Mat: THREE.ShaderMaterial | null = null;
   let walkerGroup: THREE.Group | null = null;
   let walkerBodyMat: THREE.ShaderMaterial | null = null;
   let walkerFxPosAttr: THREE.BufferAttribute | null = null;
@@ -698,7 +712,7 @@ export function createExplorerSystem(
   if (preset === 'home') {
     const b612Geo = new THREE.SphereGeometry(B612_R, isLow ? 16 : 24, isLow ? 12 : 16);
     disposables.push(b612Geo);
-    const b612Mat = new THREE.ShaderMaterial({
+    b612Mat = new THREE.ShaderMaterial({
       vertexShader: B612_VERT,
       fragmentShader: B612_FRAG,
       transparent: false,
@@ -707,6 +721,7 @@ export function createExplorerSystem(
       side: THREE.FrontSide,
       uniforms: {
         uFade: { value: 0 },
+        uLanternPos: { value: new THREE.Vector3() },
         uApplyToneMap: { value: 0 },
         uExposure: { value: 0.95 },
       },
@@ -737,6 +752,7 @@ export function createExplorerSystem(
         uLanternRaise: { value: 0.35 },
         uGazeYaw: { value: 0 },
         uGazeGlow: { value: 0 },
+        uLanternPos: { value: new THREE.Vector3() },
         uApplyToneMap: { value: 0 },
         uExposure: { value: 0.95 },
       },
@@ -854,6 +870,7 @@ export function createExplorerSystem(
   const walkInvMat4 = new THREE.Matrix4();
   const localCamRight = new THREE.Vector3();
   const localCamUp = new THREE.Vector3();
+  const lampWorld = new THREE.Vector3();
   let walkerBasisInit = false;
   let walkerPhi = 1.05;
   let walkerWalkPhase = 0.48;
@@ -1319,6 +1336,14 @@ export function createExplorerSystem(
         const lx = 0.175;
         const ly = 0.68 + dyA * Math.cos(armAng) - 0.08 * Math.sin(armAng);
         const lz = 0.08 * Math.cos(armAng) + dyA * Math.sin(armAng) + 0.05;
+        // World-space lantern position for the warm fill on the walker & B-612 ground patch
+        const walkerScale = WALKER_H / 1.08;
+        lampWorld.copy(walkerGroup.position)
+          .addScaledVector(walkR, lx * walkerScale)
+          .addScaledVector(walkN, ly * walkerScale)
+          .addScaledVector(walkT, lz * walkerScale);
+        if (b612Mat) b612Mat.uniforms.uLanternPos.value.copy(lampWorld);
+        walkerBodyMat.uniforms.uLanternPos.value.copy(lampWorld);
         const lr = 0.065;
         // 8 octahedron faces around (lx, ly, lz)
         for (let fi = 0; fi < OCT_FACES.length; fi++) {

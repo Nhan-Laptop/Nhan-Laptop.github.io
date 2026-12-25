@@ -9,6 +9,34 @@
   display: none !important;
 }
 
+/* Zero-FOUC boot: hide the overlay & dock until pet/index.ts sets [data-pet-ready] on <html>. */
+:root.js:not([data-pet-ready]) [data-pet-root],
+:root.js:not([data-pet-ready]) [data-pet-dock] {
+  visibility: hidden;
+  opacity: 0;
+}
+
+[data-pet-root],
+[data-pet-dock] {
+  transition:
+    opacity 200ms ease,
+    visibility 200ms ease;
+}
+
+/* Reading-safe collapsed: pet lives in the header button until summoned. */
+[data-pet-root][data-pet-reading-collapsed='true'] [data-pet-actor],
+[data-pet-root][data-pet-reading-collapsed='true'] [data-pet-star],
+[data-pet-root][data-pet-reading-collapsed='true'] [data-pet-zzz],
+[data-pet-root][data-pet-reading-collapsed='true'] [data-pet-fx] {
+  display: none !important;
+}
+
+/* Quiet parked corner: never intercept clicks in the gutter. */
+[data-pet-root][data-pet-parked='true'] [data-pet-actor] {
+  pointer-events: none;
+  cursor: default;
+}
+
 [data-pet-root][hidden],
 [data-pet-actor][hidden],
 [data-pet-star][hidden],
@@ -109,7 +137,7 @@
   background: rgb(2 3 9 / 0.86);
   border: 1px solid var(--color-line);
   border-radius: 9999px;
-  animation: pet-zzz-float 2.6s ease-in-out infinite;
+  animation: pet-zzz-float 2.6s ease-in-out infinite alternate;
 }
 
 [data-pet-star] {
@@ -175,15 +203,10 @@
 
 @keyframes pet-zzz-float {
   0% {
-    opacity: 0;
-    transform: translate3d(0, 3px, 0) scale(0.85) rotate(-4deg);
-  }
-  30% {
-    opacity: 0.95;
+    transform: translate3d(0, 2px, 0) scale(0.92) rotate(-4deg);
   }
   100% {
-    opacity: 0;
-    transform: translate3d(5px, -14px, 0) scale(1.12) rotate(6deg);
+    transform: translate3d(4px, -5px, 0) scale(1.06) rotate(5deg);
   }
 }
 
@@ -411,6 +434,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  [data-pet-root],
+  [data-pet-dock],
   [data-pet-actor],
   [data-pet-flip],
   [data-pet-motion],

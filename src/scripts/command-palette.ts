@@ -998,12 +998,26 @@ export function initCommandPalette() {
       event.preventDefault();
       pointerLockedUntil = performance.now() + 260;
       setActive(activeIndex - 1, true);
-    } else if (event.key === 'Tab') {
+    } else if (
+      (event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
+      (document.activeElement !== input || (input.value === '' && !event.shiftKey))
+    ) {
+      // Cycle scopes with Left/Right when focus is outside text or the query is empty,
+      // keeping Tab free for Clear/Close/scopes and never hijacking text cursor or [ / ] input.
       event.preventDefault();
       const pos = SCOPES.indexOf(activeScope);
-      const next = (pos + (event.shiftKey ? -1 : 1) + SCOPES.length) % SCOPES.length;
+      const delta = event.key === 'ArrowLeft' ? -1 : 1;
+      const next = (pos + delta + SCOPES.length) % SCOPES.length;
       setScope(SCOPES[next]);
-      input.focus();
+      if (document.activeElement !== input) {
+        scopeButtons.find((b) => b.dataset.cmdScope === SCOPES[next])?.focus();
+      }
+    } else if ((event.key === '[' || event.key === ']') && document.activeElement !== input) {
+      event.preventDefault();
+      const pos = SCOPES.indexOf(activeScope);
+      const delta = event.key === '[' ? -1 : 1;
+      const next = (pos + delta + SCOPES.length) % SCOPES.length;
+      setScope(SCOPES[next]);
     } else if (event.key === 'Escape') {
       event.preventDefault();
       closePalette(true);

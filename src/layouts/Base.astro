@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import interTightLatinUrl from '@fontsource-variable/inter-tight/files/inter-tight-latin-wght-normal.woff2?url';
+import interTightVietnameseUrl from '@fontsource-variable/inter-tight/files/inter-tight-vietnamese-wght-normal.woff2?url';
 import jetbrainsMonoLatinUrl from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
@@ -21,6 +22,10 @@ interface Props {
   footer?: boolean;
   active?: string;
   bodyClass?: string;
+  /** Document language; Vietnamese posts opt into `lang="vi"` and preload the Vietnamese subset. */
+  lang?: 'en' | 'vi';
+  /** Page kind for the pixel pet's reading-safe placement and scrolled top veil. */
+  pageKind?: 'home' | 'universe' | 'article' | 'archive';
 }
 
 const {
@@ -33,6 +38,8 @@ const {
   footer = true,
   active,
   bodyClass = '',
+  lang = 'en',
+  pageKind = 'archive',
 } = Astro.props;
 
 const fullTitle = title ? `${title} · ${SITE.name}` : `${SITE.author} — ${SITE.name}`;
@@ -41,7 +48,7 @@ const image = new URL(ogImage, SITE.url).href;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={lang} data-page-kind={pageKind}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -62,6 +69,7 @@ const image = new URL(ogImage, SITE.url).href;
     <meta name="twitter:image" content={image} />
     <link rel="icon" href={url('/favicon.svg')} type="image/svg+xml" />
     <link rel="preload" as="font" type="font/woff2" crossorigin href={interTightLatinUrl} />
+    {lang === 'vi' && <link rel="preload" as="font" type="font/woff2" crossorigin href={interTightVietnameseUrl} />}
     <link rel="preload" as="font" type="font/woff2" crossorigin href={jetbrainsMonoLatinUrl} />
     <link rel="alternate" type="application/rss+xml" title={SITE.name} href={url('/rss.xml')} />
     <link rel="sitemap" href={url('/sitemap-index.xml')} />
@@ -110,8 +118,18 @@ const image = new URL(ogImage, SITE.url).href;
         petLoaded = true;
         void import('../scripts/pet/index');
       };
-      document.querySelector('[data-pet-header-trigger]')?.addEventListener('pointerdown', loadPet, { once: true });
-      document.querySelector('[data-pet-header-trigger]')?.addEventListener('click', loadPet, { once: true });
+      const trigger = document.querySelector<HTMLElement>('[data-pet-header-trigger]');
+      trigger?.addEventListener('pointerdown', loadPet, { once: true });
+      trigger?.addEventListener(
+        'click',
+        () => {
+          if (document.documentElement.dataset.petReady !== 'true') {
+            trigger.setAttribute('data-pet-summon-requested', 'true');
+            loadPet();
+          }
+        },
+        { once: true },
+      );
       const schedulePet = () => {
         if ('requestIdleCallback' in window) {
           (window as unknown as { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => void }).requestIdleCallback(

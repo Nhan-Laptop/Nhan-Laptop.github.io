@@ -1,9 +1,8 @@
 ---
 import Base from '../../layouts/Base.astro';
 import PostRow from '../../components/PostRow.astro';
-import SplitText from '../../components/SplitText.astro';
 import { getSummaries } from '../../lib/posts';
-import { tagHref, url, CATEGORIES, CATEGORY_ORDER, type CategoryKey } from '../../lib/site';
+import { url, CATEGORIES, CATEGORY_ORDER, type CategoryKey } from '../../lib/site';
 
 export function getStaticPaths() {
   return CATEGORY_ORDER.map((category) => ({ params: { category } }));
@@ -12,16 +11,30 @@ export function getStaticPaths() {
 const key = Astro.params.category as CategoryKey;
 const cat = CATEGORIES[key];
 const posts = (await getSummaries()).filter((p) => p.category === key);
-const tags = [...new Set(posts.flatMap((p) => p.tags))].sort();
+const tagCounts = new Map<string, number>();
+for (const p of posts) for (const t of p.tags) tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
+const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+const titleWords = cat.plural.split(' ');
 ---
 
 <Base title={cat.plural} description={cat.blurb} path={cat.href} active={key === 'project' ? 'projects' : 'writing'}>
-  <section class="shell pt-[calc(var(--header-h)+52px)] pb-10 sm:pt-[calc(var(--header-h)+80px)]">
+  <section class="shell archive-header pt-[calc(var(--header-h)+52px)] pb-10 sm:pt-[calc(var(--header-h)+80px)]" style={`--wash: ${cat.color}; --wash-2: var(--color-nebula);`}>
     <p class="eyebrow flex items-center gap-2" style={`color:${cat.color}`} data-reveal>
       <span class="dot"></span>{posts.length} {posts.length === 1 ? 'entry' : 'entries'}
     </p>
-    <h1 class="mt-4 text-[clamp(2.75rem,1.8rem+4.5vw,5.4rem)] font-medium leading-[1.0] tracking-[-0.036em] text-ink">
-      <SplitText text={cat.plural} />
+    <h1 class="mt-4 text-[clamp(2.25rem,1.35rem+2.8vw,3.85rem)] font-medium leading-[1.08] tracking-[-0.028em] text-ink">
+      {
+        titleWords.map((word, i) => (
+          <>
+            {i > 0 && ' '}
+            {i === titleWords.length - 1 ? (
+              <span class="accent" style={`color:${cat.color}`}>{word}</span>
+            ) : (
+              word
+            )}
+          </>
+        ))
+      }
     </h1>
     <p class="mt-5 max-w-2xl text-lg leading-relaxed text-mist sm:text-xl" data-reveal style="--i:2">{cat.blurb}</p>
     <nav aria-label="Other categories" class="mt-8 chip-row flex flex-wrap gap-2" data-reveal style="--i:3">
@@ -35,8 +48,32 @@ const tags = [...new Set(posts.flatMap((p) => p.tags))].sort();
     </nav>
   </section>
 
-  <section class="shell pb-24" aria-label={`${cat.plural} list`}>
-    <div class="border-t border-line">
+  <section class="shell pb-24" aria-labelledby="entries-title">
+    <div class="flex flex-wrap items-end justify-between gap-4 border-t border-line pt-7">
+      <div>
+        <h2 id="entries-title" class="text-2xl font-medium tracking-[-0.02em] text-ink">{cat.plural}</h2>
+        <p class="mt-1.5 font-mono text-xs text-dim" data-cat-count aria-live="polite">
+          Showing all {posts.length} {posts.length === 1 ? 'entry' : 'entries'}
+        </p>
+      </div>
+    </div>
+
+    {
+      tags.length > 0 && (
+        <div class="chip-row mt-5 flex flex-wrap gap-2" role="group" aria-label={`Filter ${cat.plural} by tag`} data-cat-filters>
+          <button type="button" class="chip" data-cat-tag="" aria-pressed="true">
+            All <span class="chip-count">{posts.length}</span>
+          </button>
+          {tags.map(([t, n]) => (
+            <button type="button" class="chip" data-cat-tag={t} aria-pressed="false">
+              #{t} <span class="chip-count">{n}</span>
+            </button>
+          ))}
+        </div>
+      )
+    }
+
+    <div class="archive-rows mt-8">
       {
         posts.length > 0 ? (
           posts.map((post, i) => <PostRow post={post} index={i} showTags />)
@@ -48,21 +85,26 @@ const tags = [...new Set(posts.flatMap((p) => p.tags))].sort();
         )
       }
     </div>
-    {
-      tags.length > 0 && (
-        <div class="mt-14">
-          <p class="eyebrow">Tags in {cat.plural.toLowerCase()}</p>
-          <ul class="mt-4 chip-row flex flex-wrap gap-2">
-            {tags.map((t) => (
-              <li>
-                <a class="chip" href={tagHref(t)}>
-                  #{t}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )
-    }
   </section>
+
+  <script>
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-cat-tag]')];
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-post]')];
+    const count = document.querySelector<HTMLElement>('[data-cat-count]');
+    function apply(tag: string) {
+      let shown = 0;
+      for (const b of buttons) b.setAttribute('aria-pressed', String((b.dataset.catTag || '') === tag));
+      for (const r of rows) {
+        const hit = !tag || (r.dataset.tags || '').split(' ').includes(tag);
+        r.hidden = !hit;
+        if (hit) shown++;
+      }
+      if (count) {
+        count.textContent = tag
+          ? `#${tag} · ${shown} ${shown === 1 ? 'entry' : 'entries'}`
+          : `Showing all ${shown} ${shown === 1 ? 'entry' : 'entries'}`;
+      }
+    }
+    buttons.forEach((b) => b.addEventListener('click', () => apply(b.dataset.catTag || '')));
+  </script>
 </Base>

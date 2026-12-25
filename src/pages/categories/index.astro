@@ -10,9 +10,10 @@ const counts = countByCategory(posts);
 ---
 
 <Base title="Writing" description="Every note, writeup, project and life log, grouped by topic." path={url('/categories/index.html')} active="writing">
-  <section class="shell pt-[calc(var(--header-h)+48px)] pb-8 sm:pt-[calc(var(--header-h)+72px)] sm:pb-10">
-    <h1 class="max-w-4xl text-[clamp(2.5rem,1.6rem+3.8vw,4.9rem)] font-medium leading-[1.02] tracking-[-0.036em] text-ink">
-      <SplitText text="Everything I've written down." />
+  <section class="shell archive-header pt-[calc(var(--header-h)+48px)] pb-8 sm:pt-[calc(var(--header-h)+72px)] sm:pb-10" style="--wash: var(--color-nebula); --wash-2: var(--color-star);">
+    <h1 class="max-w-4xl text-[clamp(2.25rem,1.35rem+2.8vw,3.85rem)] font-medium leading-[1.08] tracking-[-0.028em] text-ink">
+      <SplitText text="Everything I've written" />{' '}
+      <span class="split-word" style="--w:3"><span class="accent text-star">down.</span></span>
     </h1>
     <p class="mt-3 max-w-2xl text-base leading-relaxed text-mist sm:text-lg" data-reveal style="--i:2">
       {posts.length} published notes, writeups, prototypes, and logs across 4 constellations.
@@ -28,7 +29,7 @@ const counts = countByCategory(posts);
             href={c.href}
             data-reveal
             style={`--i:${i}`}
-            class="glass glass-lift group relative flex min-h-[192px] flex-col justify-between overflow-hidden rounded-[26px] p-6"
+            class="glass glass-lift group relative flex min-h-[192px] flex-col overflow-hidden rounded-[26px] p-6"
           >
             <span
               aria-hidden="true"
@@ -44,9 +45,9 @@ const counts = countByCategory(posts);
                 {counts[k]} {counts[k] === 1 ? 'entry' : 'entries'}
               </span>
             </span>
-            <span class="relative mt-6 flex flex-col gap-2">
-              <span class="text-3xl font-medium tracking-[-0.03em] text-ink sm:text-[2.5rem] sm:leading-[1.05]">{c.plural}</span>
-              <span class="max-w-md text-[15px] leading-relaxed text-mist">{c.blurb}</span>
+            <span class="relative mt-8 flex flex-col gap-2">
+              <span class="text-3xl font-medium leading-[1.08] tracking-[-0.03em] text-ink sm:text-[2.5rem]">{c.plural}</span>
+              <span class="max-w-md text-base leading-relaxed text-mist">{c.blurb}</span>
             </span>
           </a>
         );
@@ -59,7 +60,7 @@ const counts = countByCategory(posts);
       <h2 id="all-title" class="text-2xl font-medium tracking-[-0.02em] text-ink">All entries</h2>
       <span class="font-mono text-xs uppercase tracking-[0.08em] text-dim">Newest first</span>
     </div>
-    <div class="border-t border-line">
+    <div class="archive-rows">
       {posts.map((post, i) => <PostRow post={post} index={i} showSummary={false} />)}
     </div>
   </section>

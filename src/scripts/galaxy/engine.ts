@@ -7,6 +7,7 @@ import { generateDust, generateHeroStars, generateMotes, generateNebulae, genera
 import { bakeField, bakeMistLut, canBake } from './bake';
 import { createPlanetSystem, type PlanetPreset, type PlanetSystem, type PlanetUpdateContext } from './planets';
 import { createExplorerSystem, type ExplorerPreset, type ExplorerSystem, type ExplorerUpdateContext } from './explorers';
+import { createUniverseLayer, type UniverseLayer, type UniverseLayerSpec } from './universe-layer';
 import {
   ABSORPTION_DUST_FRAG, CORE_FRAG, CORE_VERT, DUST_FRAG, DUST_VERT, FAR_GALAXY_FRAG, FAR_GALAXY_VERT,
   GLOW_FRAG, GLOW_VERT, HERO_STAR_FRAG, HERO_STAR_VERT, MOTE_FRAG, MOTE_VERT, NEBULA_FRAG,
@@ -48,6 +49,8 @@ export interface GalaxyOptions {
   explorers?: ExplorerPreset; // default: matches planets
   mist?: MistPreset; // default: 'home'
   shootingStar?: boolean; // default: true (auto-disabled on low/reduced/poster)
+  /** Constellation filaments + real WebGL post stars for /universe.html. */
+  universe?: UniverseLayerSpec;
   onFrame?: (engine: GalaxyEngine) => void;
   /** Keep the last frame readable (poster capture). */
   preserveDrawingBuffer?: boolean;
@@ -123,6 +126,8 @@ export class GalaxyEngine {
   private disposables: { dispose(): void }[] = [];
   private planetSystem: PlanetSystem;
   private explorerSystem: ExplorerSystem;
+  private universeLayer?: UniverseLayer;
+  private readonly haloGuardTmp = new THREE.Vector3();
   private moteMat?: THREE.ShaderMaterial;
   private mistDeepMat?: THREE.ShaderMaterial;
   private mistVeilMat?: THREE.ShaderMaterial;
@@ -178,7 +183,7 @@ export class GalaxyEngine {
   private readonly camUpTmp = new THREE.Vector3(0, 1, 0);
   private readonly sizeTmp = new THREE.Vector2();
   private readonly planetCtx: PlanetUpdateContext = {
-    time: 0, dt: 0, fade: 0, camOriginDist: 0, focusAmt: 0, exposure: 0.95, applyToneMap: 0, pixelRatio: 1, reducedMotion: false,
+    time: 0, dt: 0, fade: 0, camOriginDist: 0, focusAmt: 0, exposure: 0.95, applyToneMap: 0, pixelRatio: 1, pointScale: 1, reducedMotion: false,
   };
   private readonly explorerCtx: ExplorerUpdateContext = {
     time: 0, dt: 0, fade: 0, cameraPosition: new THREE.Vector3(), cameraUp: new THREE.Vector3(0, 1, 0),
@@ -191,12 +196,19 @@ export class GalaxyEngine {
   private drag: { az: number; el: number; vaz: number; vel: number; active: boolean; pointerId: number | null; x: number; y: number; zoom: number; zoomTarget: number } = {
     az: 0, el: 0, vaz: 0, vel: 0, active: false, pointerId: null, x: 0, y: 0, zoom: 1, zoomTarget: 1,
   };
+  private pointers = new Map<number, { x: number; y: number }>();
+  private pinchDist = 0;
   private pointer = { x: 0, y: 0, sx: 0, sy: 0 };
   private frameTimes: number[] = [];
+  private fastAdaptFrames = 0;
   private focusLocal: THREE.Vector3 | null = null;
   private focusDist = 30;
+  private focusAz = 0.22;
+  private focusEl = -0.10;
   private focusAmt = 0;
   private dpr: number;
+  /** Drawing-buffer point scale (px per world unit at unit distance), shared with planet particle rings. */
+  private pointScale = 1;
 
   constructor(canvas: HTMLCanvasElement, opts: GalaxyOptions) {
     this.canvas = canvas;
@@ -221,6 +233,10 @@ export class GalaxyEngine {
     this.galaxy.rotation.y = 0.6;
 
     this.build(this.tier);
+    if (opts.universe) {
+      this.universeLayer = createUniverseLayer(opts.universe);
+      this.galaxy.add(this.universeLayer.group);
+    }
     this.buildMist();
     this.planetSystem = createPlanetSystem(opts.planets ?? 'home', this.quality);
     this.scene.add(this.planetSystem.group);
@@ -270,6 +286,7 @@ export class GalaxyEngine {
     g.setAttribute('aSize', new THREE.BufferAttribute(cloud.sizes.subarray(0, cloud.count), 1));
     g.setAttribute('aBright', new THREE.BufferAttribute(cloud.brightness.subarray(0, cloud.count), 1));
     g.setAttribute('aSeed', new THREE.BufferAttribute(cloud.seeds.subarray(0, cloud.count), 1));
+    g.setAttribute('aMotion', new THREE.BufferAttribute(cloud.motion.subarray(0, cloud.count * 2), 2));
     const m = new THREE.ShaderMaterial({
       vertexShader: vert,
       fragmentShader: frag,
@@ -353,9 +370,16 @@ export class GalaxyEngine {
       ];
       const obliqueGeo = new THREE.PlaneGeometry(112, 112, 1, 1);
       this.disposables.push(obliqueGeo);
+      // Share one 1024² oblique bake across both high-tier sheets (−11.2 MB VRAM).
+      const sharedObliqueField = this.field(
+        OBLIQUE_NEBULA_FRAG,
+        { uIntensity: { value: 1 }, uSeed: { value: 0.17 } },
+        1,
+        1024,
+      );
       for (let i = 0; i < tier.obliqueSheets; i++) {
         const seed = { uSeed: { value: i === 0 ? 0.17 : 0.63 } };
-        const sheetField = this.field(OBLIQUE_NEBULA_FRAG, { uIntensity: { value: 1 }, ...seed }, 1, 1024);
+        const sheetField = sharedObliqueField;
         const m = new THREE.ShaderMaterial({
           vertexShader: OBLIQUE_NEBULA_VERT,
           fragmentShader: sheetField ? OBLIQUE_BAKED_FRAG : OBLIQUE_NEBULA_FRAG,
@@ -466,36 +490,53 @@ export class GalaxyEngine {
 
   private addFarGalaxies() {
     const R = rng(99);
+    const count = 26;
     const geo = new THREE.PlaneGeometry(1, 1);
-    this.disposables.push(geo);
-    for (let i = 0; i < 26; i++) {
+    const positions = new Float32Array(count * 3);
+    const scales = new Float32Array(count * 2);
+    const colors = new Float32Array(count * 3);
+    const shapes = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
       const u = R.next() * 2 - 1;
       const phi = R.next() * Math.PI * 2;
       const s = Math.sqrt(1 - u * u);
       const r = 620;
       const hue = R.next();
-      const m = new THREE.ShaderMaterial({
-        vertexShader: FAR_GALAXY_VERT,
-        fragmentShader: FAR_GALAXY_FRAG,
-        transparent: true,
-        depthWrite: false,
-        depthTest: true,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        uniforms: {
-          uColor: { value: new THREE.Color().setRGB(hue < 0.5 ? 1 : 0.75, hue < 0.5 ? 0.85 : 0.82, hue < 0.5 ? 0.7 : 1) },
-          ...this.toneUniforms(),
-        },
-      });
-      const mesh = new THREE.Mesh(geo, m);
-      mesh.position.set(r * s * Math.cos(phi), r * u, r * s * Math.sin(phi));
-      mesh.rotation.set(R.next() * 6.28, R.next() * 6.28, R.next() * 6.28);
-      mesh.scale.setScalar(2.5 + R.next() * 5);
-      mesh.renderOrder = 0.2;
-      this.scene.add(mesh);
-      this.disposables.push(m);
-      this.shaderMaterials.push(m);
+      const size = 2.5 + R.next() * 5;
+      const aspect = 0.36 + R.next() * 0.5;
+      const c = new THREE.Color().setRGB(hue < 0.5 ? 1 : 0.75, hue < 0.5 ? 0.85 : 0.82, hue < 0.5 ? 0.7 : 1);
+      positions[i * 3] = r * s * Math.cos(phi);
+      positions[i * 3 + 1] = r * u;
+      positions[i * 3 + 2] = r * s * Math.sin(phi);
+      scales[i * 2] = size;
+      scales[i * 2 + 1] = size * aspect;
+      colors[i * 3] = c.r;
+      colors[i * 3 + 1] = c.g;
+      colors[i * 3 + 2] = c.b;
+      shapes[i * 3] = R.next() * Math.PI * 2; // tilt
+      shapes[i * 3 + 1] = aspect;
+      shapes[i * 3 + 2] = R.next(); // arm phase seed
     }
+    geo.setAttribute('aInstPos', new THREE.InstancedBufferAttribute(positions, 3));
+    geo.setAttribute('aInstScale', new THREE.InstancedBufferAttribute(scales, 2));
+    geo.setAttribute('aInstColor', new THREE.InstancedBufferAttribute(colors, 3));
+    geo.setAttribute('aInstShape', new THREE.InstancedBufferAttribute(shapes, 3));
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: FAR_GALAXY_VERT,
+      fragmentShader: FAR_GALAXY_FRAG,
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      uniforms: { ...this.toneUniforms() },
+    });
+    const mesh = new THREE.InstancedMesh(geo, mat, count);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 0.2;
+    this.scene.add(mesh);
+    this.disposables.push(geo, mat, mesh);
+    this.shaderMaterials.push(mat);
   }
 
   private buildMist() {
@@ -785,6 +826,22 @@ export class GalaxyEngine {
   private onPointerMove = (e: PointerEvent) => {
     this.pointer.x = (e.clientX / innerWidth) * 2 - 1;
     this.pointer.y = (e.clientY / innerHeight) * 2 - 1;
+    const tracked = this.pointers.get(e.pointerId);
+    if (tracked) {
+      tracked.x = e.clientX;
+      tracked.y = e.clientY;
+    }
+    if (this.opts.zoom && this.pointers.size >= 2 && this.pinchDist > 0) {
+      const pts = this.pointers.values();
+      const a = pts.next().value as { x: number; y: number } | undefined;
+      const b = pts.next().value as { x: number; y: number } | undefined;
+      if (a && b) {
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (d > 4 && this.pinchDist > 4) this.zoomBy(this.pinchDist / d);
+        this.pinchDist = d;
+      }
+      return;
+    }
     if (!this.drag.active || e.pointerId !== this.drag.pointerId) return;
     const dx = e.clientX - this.drag.x;
     const dy = e.clientY - this.drag.y;
@@ -796,17 +853,47 @@ export class GalaxyEngine {
     this.drag.el = Math.max(-0.9, Math.min(0.9, this.drag.el + this.drag.vel));
   };
   private onPointerDown = (e: PointerEvent) => {
-    if (e.button !== 0 || this.drag.pointerId !== null) return;
-    this.drag.active = true;
-    this.drag.pointerId = e.pointerId;
-    this.drag.x = e.clientX;
-    this.drag.y = e.clientY;
+    if (e.button !== 0) return;
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     this.canvas.setPointerCapture?.(e.pointerId);
-    this.canvas.style.cursor = 'grabbing';
+    if (this.opts.zoom && this.pointers.size >= 2) {
+      this.beginPinch();
+      return;
+    }
+    if (this.drag.pointerId === null) {
+      this.drag.active = true;
+      this.drag.pointerId = e.pointerId;
+      this.drag.x = e.clientX;
+      this.drag.y = e.clientY;
+      this.canvas.style.cursor = 'grabbing';
+    }
   };
   private onPointerUp = (e: PointerEvent) => {
-    if (!this.drag.active || e.pointerId !== this.drag.pointerId) return;
-    this.resetDrag();
+    this.pointers.delete(e.pointerId);
+    if (this.pointers.size < 2) this.pinchDist = 0;
+    if (this.drag.active && e.pointerId === this.drag.pointerId) this.resetDrag();
+    // After lifting one finger of a pinch, keep orbiting with the remaining finger.
+    if (this.opts.zoom && this.pointers.size === 1 && this.drag.pointerId === null) {
+      const entry = this.pointers.entries().next().value as [number, { x: number; y: number }] | undefined;
+      if (entry) {
+        this.drag.active = true;
+        this.drag.pointerId = entry[0];
+        this.drag.x = entry[1].x;
+        this.drag.y = entry[1].y;
+        this.canvas.style.cursor = 'grabbing';
+      }
+    }
+  };
+  private beginPinch = () => {
+    const pts = this.pointers.values();
+    const a = pts.next().value as { x: number; y: number } | undefined;
+    const b = pts.next().value as { x: number; y: number } | undefined;
+    this.pinchDist = a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+    this.drag.active = false;
+    this.drag.pointerId = null;
+    this.drag.vaz = 0;
+    this.drag.vel = 0;
+    this.canvas.style.cursor = 'grab';
   };
   private resetDrag = () => {
     if (!this.drag.active && this.drag.pointerId === null) return;
@@ -814,13 +901,25 @@ export class GalaxyEngine {
     this.drag.pointerId = null;
     this.canvas.style.cursor = 'grab';
   };
+  private onBlur = () => {
+    this.pointers.clear();
+    this.pinchDist = 0;
+    this.resetDrag();
+  };
   private onLostCapture = (e: PointerEvent) => {
+    this.pointers.delete(e.pointerId);
+    if (this.pointers.size < 2) this.pinchDist = 0;
     if (e.pointerId === this.drag.pointerId) this.resetDrag();
   };
   private onWheel = (e: WheelEvent) => {
     e.preventDefault();
-    this.drag.zoomTarget = Math.max(0.18, Math.min(2.2, this.drag.zoomTarget * Math.exp(e.deltaY * 0.0012)));
+    this.drag.zoomTarget = Math.max(this.zoomMin, Math.min(2.2, this.drag.zoomTarget * Math.exp(e.deltaY * 0.0012)));
   };
+
+  private get zoomMin() {
+    // Universe keeps a safe standoff from Halo_Uni (R = 4.3 + rings) even when zoomed in.
+    return this.opts.planets === 'universe' ? 0.32 : 0.18;
+  }
 
   private bind() {
     addEventListener('resize', this.onResize);
@@ -831,7 +930,7 @@ export class GalaxyEngine {
       this.canvas.addEventListener('lostpointercapture', this.onLostCapture);
       addEventListener('pointerup', this.onPointerUp);
       addEventListener('pointercancel', this.onPointerUp);
-      addEventListener('blur', this.resetDrag);
+      addEventListener('blur', this.onBlur);
       // Preserve native page pinch-zoom on the homepage; zoom pages own the gesture.
       this.canvas.style.touchAction = this.opts.zoom ? 'none' : 'pan-y pinch-zoom';
     }
@@ -840,18 +939,39 @@ export class GalaxyEngine {
 
   /** Zoom by a factor (pinch / buttons on the universe page). */
   zoomBy(f: number) {
-    this.drag.zoomTarget = Math.max(0.18, Math.min(2.2, this.drag.zoomTarget * f));
+    this.drag.zoomTarget = Math.max(this.zoomMin, Math.min(2.2, this.drag.zoomTarget * f));
   }
 
-  /** Glide the camera to a galaxy-local point (or back out with null). */
-  focus(local: THREE.Vector3 | null, dist = 26) {
+  /** Glide the camera to a galaxy-local point (or back out with null), with a gentle orbital arc. */
+  focus(local: THREE.Vector3 | null, dist = 26, opts?: { az?: number; el?: number }) {
     if (local) {
       this.focusLocal = local.clone();
       this.focusDist = dist;
+      this.focusAz = opts?.az ?? 0.22;
+      this.focusEl = opts?.el ?? -0.10;
     }
     this.focusWanted = local ? 1 : 0;
   }
   private focusWanted = 0;
+
+  /** Live camera azimuth/elevation in radians, for the celestial telemetry HUD. */
+  get viewAzimuth() {
+    return this.mistCamAz;
+  }
+  get viewElevation() {
+    return this.mistCamEl;
+  }
+
+  /** Focus / hover / filter state for the WebGL constellation layer. */
+  setUniverseFocus(index: number | null) {
+    this.universeLayer?.setFocus(index);
+  }
+  setUniverseHover(index: number | null) {
+    this.universeLayer?.setHover(index);
+  }
+  setUniverseVisibility(vis: ArrayLike<number>) {
+    this.universeLayer?.setVisibility(vis);
+  }
 
   resetView() {
     this.drag.az = this.drag.el = this.drag.vaz = this.drag.vel = 0;
@@ -882,6 +1002,7 @@ export class GalaxyEngine {
   private updateScale() {
     const h = this.renderer.getDrawingBufferSize(this.sizeTmp).y;
     const scale = h / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2));
+    this.pointScale = scale;
     for (const m of this.pointMaterials) {
       m.uniforms.uScale.value = scale;
       m.uniforms.uPixelRatio.value = this.renderer.getPixelRatio();
@@ -902,9 +1023,11 @@ export class GalaxyEngine {
     const target = this.targetTmp.set(lerp(a.target[0], b.target[0], t), lerp(a.target[1], b.target[1], t), lerp(a.target[2], b.target[2], t));
     // Interpolate distance in log space so long dollies feel even.
     let dist = Math.exp(lerp(Math.log(a.dist), Math.log(b.dist), t));
+    let focusSwoop = 0;
     if (this.focusAmt > 0.0001 && this.focusLocal) {
       const f = this.focusTmp.copy(this.focusLocal).applyMatrix4(this.galaxy.matrixWorld);
       const e = smooth(this.focusAmt);
+      focusSwoop = e;
       target.lerp(f, e);
       dist = Math.exp(lerp(Math.log(dist), Math.log(this.focusDist), e));
     }
@@ -916,19 +1039,36 @@ export class GalaxyEngine {
     const breathAz = (Math.sin(tw * 0.27) * 0.022 + Math.sin(tw * 0.13 + 1.1) * 0.012) * breathScale;
     const breathEl = (Math.cos(tw * 0.21 + 0.4) * 0.014 + Math.sin(tw * 0.11) * 0.008) * breathScale;
     dist *= 1 + Math.sin(tw * 0.17 + 0.8) * 0.018 * breathScale;
-    const az = lerpAngle(a.azimuth, b.azimuth, t) + this.drag.az + this.pointer.sx * 0.105 + breathAz;
-    const el = Math.max(-1.45, Math.min(1.5, lerp(a.elevation, b.elevation, t) + this.drag.el - this.pointer.sy * 0.062 + breathEl));
+    // Orbital camera swoop: nudging azimuth/elevation toward a 3/4 view as focus ramps.
+    const az = lerpAngle(a.azimuth, b.azimuth, t) + this.drag.az + this.pointer.sx * 0.105 + breathAz + this.focusAz * focusSwoop;
+    const el = Math.max(-1.45, Math.min(1.5, lerp(a.elevation, b.elevation, t) + this.drag.el - this.pointer.sy * 0.062 + breathEl + this.focusEl * focusSwoop));
     this.mistCamAz = az;
     this.mistCamEl = el;
     const fov = lerp(a.fov ?? 50, b.fov ?? 50, t);
     const shift = lerp(a.shift ?? 0, b.shift ?? 0, t);
     const explicitSy = lerp(a.shiftY ?? 0, b.shiftY ?? 0, t);
 
-    this.camera.position.set(
-      target.x + dist * Math.cos(el) * Math.sin(az),
-      target.y + dist * Math.sin(el),
-      target.z + dist * Math.cos(el) * Math.cos(az),
-    );
+    let camX = target.x + dist * Math.cos(el) * Math.sin(az);
+    let camY = target.y + dist * Math.sin(el);
+    let camZ = target.z + dist * Math.cos(el) * Math.cos(az);
+    if (this.opts.planets === 'universe' && this.planetSystem) {
+      // Keep the camera safely outside Halo_Uni's surface and rings (R = 4.3, ring outer ~2.28R).
+      const body = this.planetSystem.getBodyState('halo_uni', this.haloGuardTmp);
+      if (body) {
+        const guard = Math.max(11.5, body.radius * 2.28 + 1.5);
+        const dx = camX - this.haloGuardTmp.x;
+        const dy = camY - this.haloGuardTmp.y;
+        const dz = camZ - this.haloGuardTmp.z;
+        const d = Math.hypot(dx, dy, dz);
+        if (d < guard && d > 0.0001) {
+          const s = guard / d;
+          camX = this.haloGuardTmp.x + dx * s;
+          camY = this.haloGuardTmp.y + dy * s;
+          camZ = this.haloGuardTmp.z + dz * s;
+        }
+      }
+    }
+    this.camera.position.set(camX, camY, camZ);
     this.camera.lookAt(target);
     if (Math.abs(this.camera.fov - fov) > 0.01) {
       this.camera.fov = fov;
@@ -1050,6 +1190,7 @@ export class GalaxyEngine {
     this.planetCtx.exposure = exposure;
     this.planetCtx.applyToneMap = applyToneMap;
     this.planetCtx.pixelRatio = this.dpr;
+    this.planetCtx.pointScale = this.pointScale;
     this.planetCtx.reducedMotion = reduced;
     this.planetSystem.update(this.planetCtx);
     this.camUpTmp.set(0, 1, 0).applyQuaternion(this.camera.quaternion).normalize();
@@ -1063,6 +1204,16 @@ export class GalaxyEngine {
     this.explorerCtx.applyToneMap = applyToneMap;
     this.explorerCtx.reducedMotion = reduced;
     this.explorerSystem.update(this.explorerCtx);
+    this.universeLayer?.update({
+      time: this.time,
+      dt,
+      fade: fadeIn,
+      pointScale: this.pointScale,
+      pixelRatio: this.dpr,
+      applyToneMap,
+      exposure,
+      reducedMotion: reduced,
+    });
     if (this.composer) this.composer.render(dt);
     else this.renderer.render(this.scene, this.camera);
 
@@ -1187,12 +1338,29 @@ export class GalaxyEngine {
   /** If frames are slow, lower the pixel ratio rather than stutter. */
   private adapt(dt: number) {
     if (this.time < 1.5) return;
+    // Sustained fast frames (< 13.5 ms for 240 frames) allow a gentle DPR recovery step.
+    if (dt < 0.0135) this.fastAdaptFrames += 1;
+    else this.fastAdaptFrames = 0;
+
     this.frameTimes.push(dt);
     if (this.frameTimes.length < 90) return;
     const avg = this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length;
     this.frameTimes.length = 0;
-    if (avg > 1 / 38 && this.dpr > 0.85) {
-      this.dprCeiling = Math.max(0.75, Math.min(this.dprCeiling, this.dpr) - 0.25);
+    const floor = 0.85;
+    if (avg > 1 / 50) {
+      this.fastAdaptFrames = 0;
+      if (this.dpr > floor + 0.0001) {
+        this.dprCeiling = Math.max(floor, Math.min(this.dprCeiling, this.dpr) - 0.2);
+        this.dpr = Math.min(devicePixelRatio || 1, this.dprCeiling);
+        this.renderer.setPixelRatio(this.dpr);
+        this.composer?.setPixelRatio(this.dpr);
+        this.resize();
+      }
+      return;
+    }
+    if (this.fastAdaptFrames >= 240 && this.dprCeiling < this.tier.dpr - 0.001) {
+      this.fastAdaptFrames = 0;
+      this.dprCeiling = Math.min(this.tier.dpr, this.dprCeiling + 0.15);
       this.dpr = Math.min(devicePixelRatio || 1, this.dprCeiling);
       this.renderer.setPixelRatio(this.dpr);
       this.composer?.setPixelRatio(this.dpr);
@@ -1224,7 +1392,7 @@ export class GalaxyEngine {
     removeEventListener('pointermove', this.onPointerMove);
     removeEventListener('pointerup', this.onPointerUp);
     removeEventListener('pointercancel', this.onPointerUp);
-    removeEventListener('blur', this.resetDrag);
+    removeEventListener('blur', this.onBlur);
     this.canvas.removeEventListener('pointerdown', this.onPointerDown);
     this.canvas.removeEventListener('lostpointercapture', this.onLostCapture);
     this.canvas.removeEventListener('wheel', this.onWheel);
@@ -1246,6 +1414,8 @@ export class GalaxyEngine {
     this.explorerSystem.dispose();
     this.scene.remove(this.planetSystem.group);
     this.planetSystem.dispose();
+    this.universeLayer?.dispose();
+    this.universeLayer = undefined;
     this.moteMat = undefined;
     this.mistDeepMat = undefined;
     this.mistVeilMat = undefined;

@@ -106,6 +106,11 @@ const SCOUT_ORBIT: Omit<Satellite, 'size'> = {
   cx: 0.72, cy: 0.52, rx: 0.15, ry: 0.048, tilt: -0.32, speed: 0.42, phase: 0.62, par: 0.035,
 };
 
+/** Aurelia's tilted poster ring plane, sharing the scout's centre and parallax. */
+const RING_PLANE = {
+  cx: 0.72, cy: 0.52, rx: 0.152, ry: 0.050, tilt: -0.32, par: 0.036,
+};
+
 const METEOR_DURATION = 0.75;
 const TAIL_RGB = '176, 192, 255';
 const HEAD_RGB = '255, 241, 210';
@@ -134,6 +139,35 @@ function buildOrbitFlecks(): OrbitFleck[] {
       warm: rand() < 0.38,
       alpha: wake ? (0.48 * Math.pow(1 - u, 1.5)) : (0.10 + rand() * 0.10),
       wake,
+    });
+  }
+  return flecks;
+}
+
+interface RingFleck {
+  angle: number;
+  radius: number;
+  yOff: number;
+  r: number;
+  rgb: string;
+  alpha: number;
+  speed: number;
+}
+
+/** Subtle dust flecks along Aurelia's tilted poster ring plane (two nested ringlets). */
+function buildRingFlecks(): RingFleck[] {
+  const rand = makeRng(0xa0e11a);
+  const flecks: RingFleck[] = [];
+  for (let i = 0; i < 64; i++) {
+    const outer = i >= 44;
+    flecks.push({
+      angle: rand() * TAU,
+      radius: outer ? 1.075 + (rand() - 0.5) * 0.04 : 0.94 + (rand() - 0.5) * 0.07,
+      yOff: (rand() - 0.5) * 2.1,
+      r: rand() < 0.16 ? 1.05 : 0.55 + rand() * 0.3,
+      rgb: rand() < 0.42 ? '255, 208, 147' : '176, 192, 255',
+      alpha: 0.16 + rand() * 0.22,
+      speed: 0.018 + rand() * 0.016,
     });
   }
   return flecks;
@@ -186,24 +220,63 @@ function makeScoutSprite(): HTMLCanvasElement {
   return c;
 }
 
-/** Pre-rendered 32x32 charcoal B-612 moonlet disc using @theme dark surface tokens. */
+/** Pre-rendered 32x32 soft shaded obsidian-indigo B-612 moonlet (no rigid outline). */
 function makeB612Sprite(): HTMLCanvasElement {
   const c = document.createElement('canvas');
-  c.width = 32;
-  c.height = 32;
+  c.width = 64;
+  c.height = 64;
   const g = c.getContext('2d');
   if (!g) return c;
-  const body = g.createRadialGradient(13, 12, 2, 16, 16, 13);
-  body.addColorStop(0, '#12172c');
-  body.addColorStop(0.7, '#0c1020');
-  body.addColorStop(1, '#060913');
-  g.fillStyle = body;
+  const cx = 32;
+  const cy = 32;
+  const R = 25;
+  g.save();
   g.beginPath();
-  g.arc(16, 16, 12.5, 0, TAU);
+  g.arc(cx, cy, R, 0, TAU);
+  g.clip();
+  // Soft shaded obsidian-indigo body lit faintly from the upper-right
+  const body = g.createRadialGradient(cx + 9, cy - 10, 2, cx - 2, cy + 4, R * 1.18);
+  body.addColorStop(0, '#1c2444');
+  body.addColorStop(0.42, '#141b36');
+  body.addColorStop(0.78, '#0a0f22');
+  body.addColorStop(1, '#05070f');
+  g.fillStyle = body;
+  g.fillRect(0, 0, 64, 64);
+  // Subtle internal mare basins
+  g.fillStyle = 'rgba(4, 6, 15, 0.32)';
+  for (const [x, y, rx, ry, rot] of [
+    [24, 24, 9, 6, -0.4],
+    [40, 30, 7, 5, 0.5],
+    [27, 39, 6, 4, 0.2],
+    [38, 42, 5, 3.5, -0.3],
+  ] as const) {
+    g.beginPath();
+    g.ellipse(x, y, rx, ry, rot, 0, TAU);
+    g.fill();
+  }
+  // Faint highland sheen upper-right (no rim stroke)
+  g.fillStyle = 'rgba(176, 192, 255, 0.055)';
+  g.beginPath();
+  g.ellipse(39, 21, 8, 5, -0.5, 0, TAU);
   g.fill();
-  g.strokeStyle = 'rgba(176, 192, 255, 0.36)';
-  g.lineWidth = 1;
-  g.stroke();
+  // Gentle cool crescent rim glow on the bottom-left limb
+  const rim = g.createRadialGradient(cx - 7, cy + 7, R * 0.42, cx, cy, R * 1.22);
+  rim.addColorStop(0, 'rgba(176, 192, 255, 0)');
+  rim.addColorStop(0.6, 'rgba(176, 192, 255, 0)');
+  rim.addColorStop(0.8, 'rgba(176, 192, 255, 0.36)');
+  rim.addColorStop(0.93, 'rgba(196, 208, 255, 0.16)');
+  rim.addColorStop(1, 'rgba(176, 192, 255, 0)');
+  g.fillStyle = rim;
+  g.fillRect(0, 0, 64, 64);
+  g.restore();
+  // Very soft outer cool breath, never a hard ring
+  const halo = g.createRadialGradient(cx, cy, R * 0.86, cx, cy, 31);
+  halo.addColorStop(0, 'rgba(176, 192, 255, 0.12)');
+  halo.addColorStop(1, 'rgba(176, 192, 255, 0)');
+  g.fillStyle = halo;
+  g.beginPath();
+  g.arc(cx, cy, 31, 0, TAU);
+  g.fill();
   return c;
 }
 
@@ -215,50 +288,74 @@ function makeWalkerSprite(): HTMLCanvasElement {
   const g = c.getContext('2d');
   if (!g) return c;
   // Trailing nebula -> rose scarf
-  g.strokeStyle = 'rgba(176, 192, 255, 0.72)';
-  g.lineWidth = 1.5;
+  g.strokeStyle = 'rgba(176, 192, 255, 0.62)';
+  g.lineWidth = 1.4;
   g.lineCap = 'round';
   g.beginPath();
   g.moveTo(8, 11.5);
   g.quadraticCurveTo(4.5, 10.5, 2, 12.6);
   g.stroke();
-  g.fillStyle = 'rgba(255, 166, 192, 0.72)';
+  g.fillStyle = 'rgba(255, 166, 192, 0.68)';
   g.beginPath();
   g.arc(2, 12.6, 0.9, 0, TAU);
   g.fill();
-  // Obsidian silhouette body (@theme --color-void #060913) + crisp starlight rim (feet near y=22)
-  g.fillStyle = '#060913';
-  g.strokeStyle = 'rgba(244, 246, 252, 0.78)';
-  g.lineWidth = 0.85;
-  // Coat + legs
+  // Soft obsidian silhouette, no outline stroke (feet near y=22)
+  g.fillStyle = '#070b18';
   g.beginPath();
-  g.moveTo(7.4, 11);
-  g.lineTo(10.6, 11);
-  g.lineTo(11.6, 17.5);
-  g.lineTo(10.6, 22);
-  g.lineTo(9.2, 22);
+  g.moveTo(7.2, 10.6);
+  g.quadraticCurveTo(9.1, 9.6, 11, 10.6);
+  g.lineTo(11.9, 17.2);
+  g.lineTo(11, 21.8);
+  g.lineTo(9.4, 21.8);
   g.lineTo(9, 18);
-  g.lineTo(8.2, 22);
-  g.lineTo(6.8, 22);
-  g.lineTo(6.5, 17.5);
+  g.lineTo(8.3, 21.8);
+  g.lineTo(6.7, 21.8);
+  g.lineTo(6.3, 17.2);
   g.closePath();
   g.fill();
-  g.stroke();
-  // Helmet head
+  // Faint cool edge on the coat's back, never a stick-figure outline
+  g.fillStyle = 'rgba(176, 192, 255, 0.14)';
   g.beginPath();
-  g.arc(9.1, 8.3, 2.5, 0, TAU);
+  g.ellipse(7.3, 13.8, 0.9, 3.4, 0.16, 0, TAU);
   g.fill();
-  g.stroke();
-  // Star-gold lantern glow + core held forward
-  const glow = g.createRadialGradient(13.8, 12.5, 0, 13.8, 12.5, 3.6);
-  glow.addColorStop(0, 'rgba(255, 208, 147, 0.95)');
-  glow.addColorStop(0.5, 'rgba(255, 208, 147, 0.30)');
+  // Rounded helmet head
+  g.fillStyle = '#080c1a';
+  g.beginPath();
+  g.arc(9.1, 8.1, 2.55, 0, TAU);
+  g.fill();
+  // Soft warm golden lantern bloom + tiny warm core held forward
+  const glow = g.createRadialGradient(13.1, 12.2, 0, 13.1, 12.2, 4.2);
+  glow.addColorStop(0, 'rgba(255, 236, 196, 0.98)');
+  glow.addColorStop(0.22, 'rgba(255, 208, 147, 0.68)');
+  glow.addColorStop(0.52, 'rgba(255, 208, 147, 0.24)');
   glow.addColorStop(1, 'rgba(255, 208, 147, 0)');
   g.fillStyle = glow;
   g.beginPath();
-  g.arc(13.8, 12.5, 3.6, 0, TAU);
+  g.arc(13.1, 12.2, 4.2, 0, TAU);
+  g.fill();
+  g.fillStyle = 'rgba(255, 232, 186, 0.92)';
+  g.beginPath();
+  g.arc(13.1, 12.2, 0.85, 0, TAU);
   g.fill();
   return c;
+}
+
+/** Pre-rendered soft radial halo sprite per star colour; avoids per-frame gradients. */
+function makeHaloSprite(rgb: string): HTMLCanvasElement {
+  const sprite = document.createElement('canvas');
+  sprite.width = 48;
+  sprite.height = 48;
+  const g = sprite.getContext('2d');
+  if (!g) return sprite;
+  const grad = g.createRadialGradient(24, 24, 0, 24, 24, 24);
+  grad.addColorStop(0, `rgba(${rgb}, 0.85)`);
+  grad.addColorStop(0.3, `rgba(${rgb}, 0.26)`);
+  grad.addColorStop(1, `rgba(${rgb}, 0)`);
+  g.fillStyle = grad;
+  g.beginPath();
+  g.arc(24, 24, 24, 0, TAU);
+  g.fill();
+  return sprite;
 }
 
 /** Pre-rendered soft 6px radial halo + bright core; avoids per-frame gradients. */
@@ -289,6 +386,11 @@ export function initMobileSky(canvas: HTMLCanvasElement, options: MobileSkyOptio
   const reduced = !!options.reduced;
   const stars = buildStars();
   const orbitFlecks = buildOrbitFlecks();
+  const ringFlecks = buildRingFlecks();
+  const haloSprites = new Map<string, HTMLCanvasElement>();
+  for (const [rgb] of PALETTE) haloSprites.set(rgb, makeHaloSprite(rgb));
+  const rootStyle = window.getComputedStyle(document.documentElement);
+  const headerH = parseFloat(rootStyle.getPropertyValue('--header-h')) || 72;
   const deepMistA = buildMobileMistSprite({ width: 160, height: 220, seed: 17, angleRad: 0.32, kind: 'deep' });
   const deepMistB = buildMobileMistSprite({ width: 148, height: 204, seed: 41, angleRad: -0.26, kind: 'deep' });
   const veilMist = buildMobileMistSprite({ width: 144, height: 196, seed: 73, angleRad: 0.22, kind: 'veil' });
@@ -372,13 +474,13 @@ export function initMobileSky(canvas: HTMLCanvasElement, options: MobileSkyOptio
       const twinkle = reduced ? 1 : 0.62 + 0.38 * Math.sin(t * s.speed + s.phase);
       if (s.halo) {
         const hr = s.r * 7;
-        const halo = ctx.createRadialGradient(px, py, 0, px, py, hr);
-        halo.addColorStop(0, `rgba(${s.rgb}, ${(0.22 * twinkle).toFixed(3)})`);
-        halo.addColorStop(1, `rgba(${s.rgb}, 0)`);
-        ctx.fillStyle = halo;
-        ctx.beginPath();
-        ctx.arc(px, py, hr, 0, TAU);
-        ctx.fill();
+        const sprite = haloSprites.get(s.rgb);
+        if (sprite) {
+          const prevAlpha = ctx.globalAlpha;
+          ctx.globalAlpha = 0.28 * twinkle;
+          ctx.drawImage(sprite, px - hr, py - hr, hr * 2, hr * 2);
+          ctx.globalAlpha = prevAlpha;
+        }
       }
       ctx.fillStyle = `rgba(${s.rgb}, ${(s.a * twinkle).toFixed(3)})`;
       ctx.beginPath();
@@ -386,7 +488,29 @@ export function initMobileSky(canvas: HTMLCanvasElement, options: MobileSkyOptio
       ctx.fill();
     }
 
-    // Accent 1: Keplerian dust wake + Armillary Scout around Aurelia (replaces rigid wireframe ellipse).
+    // Accent 1a: subtle dust flecks along Aurelia's tilted poster ring plane (two nested ringlets).
+    {
+      const cx = RING_PLANE.cx * width;
+      const cy = RING_PLANE.cy * height - scroll * RING_PLANE.par;
+      const rx = RING_PLANE.rx * width;
+      const ry = RING_PLANE.ry * width;
+      const ct = Math.cos(RING_PLANE.tilt);
+      const st = Math.sin(RING_PLANE.tilt);
+      for (const f of ringFlecks) {
+        const fa = f.angle + t * f.speed;
+        const fx0 = Math.cos(fa) * rx * f.radius;
+        const fy0 = Math.sin(fa) * ry * f.radius + f.yOff;
+        const fx = cx + fx0 * ct - fy0 * st;
+        const fy = cy + fx0 * st + fy0 * ct;
+        const backDim = Math.sin(fa) < -0.2 ? 0.42 : 1;
+        ctx.fillStyle = `rgba(${f.rgb}, ${(f.alpha * backDim).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, f.r, 0, TAU);
+        ctx.fill();
+      }
+    }
+
+    // Accent 1b: Keplerian dust wake + Armillary Scout around Aurelia (replaces rigid wireframe ellipse).
     {
       const cx = SCOUT_ORBIT.cx * width;
       const cy = SCOUT_ORBIT.cy * height - scroll * SCOUT_ORBIT.par;
@@ -448,9 +572,9 @@ export function initMobileSky(canvas: HTMLCanvasElement, options: MobileSkyOptio
       ctx.restore();
     }
 
-    // Accent 2: B-612 charcoal moonlet + glowing horizon walker in clean upper-right mobile sky (replaces 2nd orb).
+    // Accent 2: B-612 obsidian moonlet + glowing horizon walker, kept safely below the header while scrolling.
     const mx = 0.82 * width;
-    const my = 0.165 * height - scroll * 0.042;
+    const my = Math.max(headerH + 64, 0.165 * height - scroll * 0.042);
     const mr = 13;
     ctx.drawImage(b612Sprite, mx - 16, my - 16, 32, 32);
     const wTheta = reduced ? 0.22 : Math.sin(t * 0.55) * 0.46;
@@ -596,6 +720,7 @@ export function initMobileSky(canvas: HTMLCanvasElement, options: MobileSkyOptio
     scoutSprite.width = scoutSprite.height = 0;
     b612Sprite.width = b612Sprite.height = 0;
     walkerSprite.width = walkerSprite.height = 0;
+    for (const sprite of haloSprites.values()) sprite.width = sprite.height = 0;
     if (meteorHead) meteorHead.width = meteorHead.height = 0;
     canvas.hidden = true;
   };

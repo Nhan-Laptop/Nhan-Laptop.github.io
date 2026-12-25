@@ -58,6 +58,7 @@ function postsLoader() {
               file: rel,
               minutes: Math.max(1, Math.round(rendered.words / 220)),
               headings: rendered.headings,
+              lang: meta.lang === 'vi' || meta.lang === 'en' ? meta.lang : undefined,
             },
           });
           store.set({
@@ -115,6 +116,7 @@ const posts = defineCollection({
     file: z.string(),
     minutes: z.number(),
     headings: z.array(z.object({ depth: z.number(), id: z.string(), text: z.string() })),
+    lang: z.enum(['en', 'vi']).optional(),
   }),
 });
 

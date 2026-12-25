@@ -3,6 +3,8 @@ import { CATEGORIES, postHref, url, type CategoryKey } from './site';
 
 export type Post = CollectionEntry<'posts'>;
 
+export type PostLang = 'en' | 'vi';
+
 export interface PostSummary {
   id: string;
   href: string;
@@ -14,6 +16,17 @@ export interface PostSummary {
   category: CategoryKey;
   topic: string;
   minutes: number;
+  lang: PostLang;
+}
+
+const VI_DIACRITIC_RE = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđĐ]/g;
+
+/** Detect Vietnamese prose by diacritic density (or an explicit frontmatter `lang`). */
+export function detectLang(...parts: (string | undefined | null)[]): PostLang {
+  const text = parts.filter(Boolean).join('\n');
+  if (!text) return 'en';
+  const matches = text.match(VI_DIACRITIC_RE)?.length ?? 0;
+  return matches >= 10 ? 'vi' : 'en';
 }
 
 let cache: Post[] | null = null;
@@ -28,6 +41,10 @@ export async function getPosts(): Promise<Post[]> {
 }
 
 export function toSummary(post: Post): PostSummary {
+  const explicit = post.data.lang;
+  const lang: PostLang = explicit === 'vi' || explicit === 'en'
+    ? explicit
+    : detectLang(post.data.title, post.data.summary, post.body);
   return {
     id: post.id,
     href: postHref(post.id),
@@ -39,6 +56,7 @@ export function toSummary(post: Post): PostSummary {
     category: post.data.category,
     topic: post.data.topic,
     minutes: post.data.minutes,
+    lang,
   };
 }
 
@@ -53,6 +71,7 @@ export const SEMESTER_LOG: PostSummary = {
   category: 'life',
   topic: 'life',
   minutes: 2,
+  lang: 'en',
 };
 
 export async function getSummaries(): Promise<PostSummary[]> {
