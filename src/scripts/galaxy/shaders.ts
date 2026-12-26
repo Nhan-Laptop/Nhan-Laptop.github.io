@@ -239,7 +239,7 @@ void main(){
 /** Foreground Gossamer Veil: 2 LUT taps (1.618/+37° & 2.37/-53°), strictly peripheral & header/galaxy/planet-cleared, <=0.008 linear. */
 export const MIST_VEIL_FRAG = /* glsl */ `varying vec2 vUv;
 uniform sampler2D uMistLut;
-uniform float uTime,uFade,uAspect,uStrength,uScale,uWarp,uGuardAmt,uViewH;
+uniform float uTime,uFade,uAspect,uStrength,uScale,uWarp,uGuardAmt,uViewH,uSkyView;
 uniform vec2 uFlow,uPan,uCoreUv;
 uniform vec4 uGuard,uPlanetUv;
 uniform vec3 uColMid,uColRim,uColAccent;
@@ -250,7 +250,7 @@ void main(){
   vec2 uv=vUv;
   // Smoothly clear the top 72-118px band so the 3 Liquid Glass header capsules refract cleanly
   float topPx=(1.-uv.y)*uViewH;
-  float headClear=smoothstep(72.,118.,topPx);
+  float headClear=mix(smoothstep(72.,118.,topPx),1.,uSkyView);
   if(headClear<=.001)discard;
 
   vec2 sc=vec2((uv.x-.5)*uAspect,uv.y-.5);

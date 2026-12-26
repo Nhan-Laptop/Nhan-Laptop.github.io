@@ -1,4 +1,5 @@
 /* Star Atlas Global Command Palette (⌘K / /): lazy-loaded index across notes, sections, tags, worlds, and actions. */
+import { exitSkyView, isSkyView, toggleSkyView } from './sky-view';
 
 interface SearchHeading {
   id: string;
@@ -383,6 +384,21 @@ export function initCommandPalette() {
         keywords: 'github code repo profile source',
       },
     ];
+
+    const pageKind = document.documentElement.dataset.pageKind;
+    const skyTrigger = document.querySelector<HTMLButtonElement>('[data-sky-view-trigger]');
+    if ((pageKind === 'home' || pageKind === 'universe') && skyTrigger && !skyTrigger.disabled && !skyTrigger.hidden) {
+      const skyActive = isSkyView();
+      actions.unshift({
+        kind: 'action',
+        title: skyActive ? 'Exit pure sky view' : 'Enter pure sky view',
+        subtitle: skyActive ? 'Return to reading view (Esc)' : 'Hide interface and orbit the galaxy (V)',
+        color: 'var(--color-nebula)',
+        meta: 'View',
+        keywords: 'sky view observatory pure galaxy hide ui immersive focus',
+        run: () => toggleSkyView(),
+      });
+    }
 
     if (document.getElementById('markdownRoot')) {
       actions.unshift({
@@ -779,6 +795,7 @@ export function initCommandPalette() {
     const targetUrl = new URL(item.href, document.baseURI);
     const samePage = targetUrl.origin === window.location.origin && targetUrl.pathname === window.location.pathname;
     closePalette(false);
+    if (isSkyView()) exitSkyView();
     if (samePage && targetUrl.hash) {
       const targetId = decodeURIComponent(targetUrl.hash.slice(1));
       const targetEl = document.getElementById(targetId);
@@ -952,7 +969,7 @@ export function initCommandPalette() {
     if (dialog!.open) dialog!.close();
     input!.setAttribute('aria-expanded', 'false');
     if (restoreFocus && previousFocus && typeof previousFocus.focus === 'function') {
-      previousFocus.focus();
+      previousFocus.focus({ preventScroll: true });
     }
   }
 
@@ -1020,6 +1037,7 @@ export function initCommandPalette() {
       setScope(SCOPES[next]);
     } else if (event.key === 'Escape') {
       event.preventDefault();
+      event.stopPropagation();
       closePalette(true);
     } else if (event.key === 'Enter') {
       if (activeIndex >= 0 && flatItems[activeIndex]) {

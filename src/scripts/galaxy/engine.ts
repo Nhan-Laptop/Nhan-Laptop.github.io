@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { generateDust, generateHeroStars, generateMotes, generateNebulae, generateSky, generateStars, MOTE_BOX_SIZE, PITCH, R0, rng, type PointCloud } from './model';
 import { bakeField, bakeMistLut, canBake } from './bake';
-import { createPlanetSystem, type PlanetPreset, type PlanetSystem, type PlanetUpdateContext } from './planets';
+import { createPlanetSystem, type PlanetAnchorId, type PlanetPreset, type PlanetSystem, type PlanetUpdateContext } from './planets';
 import { createExplorerSystem, type ExplorerPreset, type ExplorerSystem, type ExplorerUpdateContext } from './explorers';
 import { createUniverseLayer, type UniverseLayer, type UniverseLayerSpec } from './universe-layer';
 import {
@@ -162,6 +162,12 @@ export class GalaxyEngine {
   private cometActive = false;
   private cometElapsed = 0;
   private idleWeight = 1;
+  private zoomEnabled = false;
+  private skyTarget = 0;
+  private skyAmount = 0;
+  private skyEase = 0;
+  private returning = false;
+  private baseDist = 100;
   private poses: Pose[];
   private opts: GalaxyOptions;
   private clock = new THREE.Timer();
@@ -213,6 +219,7 @@ export class GalaxyEngine {
   constructor(canvas: HTMLCanvasElement, opts: GalaxyOptions) {
     this.canvas = canvas;
     this.opts = opts;
+    this.zoomEnabled = !!opts.zoom;
     this.poses = opts.poses;
     this.quality = opts.quality && opts.quality !== 'auto' ? opts.quality : pickQuality();
     const tier = TIERS[this.quality];
@@ -608,6 +615,7 @@ export class GalaxyEngine {
           ...sharedUniforms(),
           uStrength: { value: init.veilStrength },
           uViewH: { value: 900 },
+          uSkyView: { value: 0 },
         },
       });
       const veilMesh = new THREE.Mesh(quadGeo, veilMat);
@@ -696,7 +704,8 @@ export class GalaxyEngine {
       u.uStrength.value = strength;
       u.uScale.value = key.scale;
       u.uWarp.value = key.warp * (1 + warpBoost * velAbs);
-      u.uGuardAmt.value = key.guardAmt;
+      u.uGuardAmt.value = key.guardAmt * (1 - this.skyEase);
+      if (u.uSkyView) u.uSkyView.value = this.skyEase;
       u.uFlow.value.set(key.flowX, key.flowY);
       u.uPan.value.set(panX, panY);
       u.uCoreUv.value.set(coreU, coreV);
@@ -831,7 +840,7 @@ export class GalaxyEngine {
       tracked.x = e.clientX;
       tracked.y = e.clientY;
     }
-    if (this.opts.zoom && this.pointers.size >= 2 && this.pinchDist > 0) {
+    if (this.zoomEnabled && this.pointers.size >= 2 && this.pinchDist > 0) {
       const pts = this.pointers.values();
       const a = pts.next().value as { x: number; y: number } | undefined;
       const b = pts.next().value as { x: number; y: number } | undefined;
@@ -854,9 +863,10 @@ export class GalaxyEngine {
   };
   private onPointerDown = (e: PointerEvent) => {
     if (e.button !== 0) return;
+    this.returning = false;
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     this.canvas.setPointerCapture?.(e.pointerId);
-    if (this.opts.zoom && this.pointers.size >= 2) {
+    if (this.zoomEnabled && this.pointers.size >= 2) {
       this.beginPinch();
       return;
     }
@@ -873,7 +883,7 @@ export class GalaxyEngine {
     if (this.pointers.size < 2) this.pinchDist = 0;
     if (this.drag.active && e.pointerId === this.drag.pointerId) this.resetDrag();
     // After lifting one finger of a pinch, keep orbiting with the remaining finger.
-    if (this.opts.zoom && this.pointers.size === 1 && this.drag.pointerId === null) {
+    if (this.zoomEnabled && this.pointers.size === 1 && this.drag.pointerId === null) {
       const entry = this.pointers.entries().next().value as [number, { x: number; y: number }] | undefined;
       if (entry) {
         this.drag.active = true;
@@ -912,13 +922,20 @@ export class GalaxyEngine {
     if (e.pointerId === this.drag.pointerId) this.resetDrag();
   };
   private onWheel = (e: WheelEvent) => {
+    if (!this.zoomEnabled) return;
     e.preventDefault();
-    this.drag.zoomTarget = Math.max(this.zoomMin, Math.min(2.2, this.drag.zoomTarget * Math.exp(e.deltaY * 0.0012)));
+    const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * innerHeight : e.deltaY;
+    this.zoomBy(Math.exp(dy * 0.0012));
   };
 
   private get zoomMin() {
-    // Universe keeps a safe standoff from Halo_Uni (R = 4.3 + rings) even when zoomed in.
-    return this.opts.planets === 'universe' ? 0.32 : 0.18;
+    if (this.opts.planets === 'universe') return 0.32;
+    // Keep the camera outside the inner home system (#learning dist 22 must not collapse to 3.96).
+    return Math.max(0.18, 12.0 / Math.max(this.baseDist, 1));
+  }
+
+  private get zoomMax() {
+    return Math.min(2.2, 280 / Math.max(this.baseDist, 1));
   }
 
   private bind() {
@@ -931,15 +948,32 @@ export class GalaxyEngine {
       addEventListener('pointerup', this.onPointerUp);
       addEventListener('pointercancel', this.onPointerUp);
       addEventListener('blur', this.onBlur);
-      // Preserve native page pinch-zoom on the homepage; zoom pages own the gesture.
-      this.canvas.style.touchAction = this.opts.zoom ? 'none' : 'pan-y pinch-zoom';
+      // Keep the listener bound so runtime Sky View can enable wheel zoom; it early-returns while disabled.
+      this.canvas.addEventListener('wheel', this.onWheel, { passive: false });
+      this.canvas.style.touchAction = this.zoomEnabled ? 'none' : 'pan-y pinch-zoom';
     }
-    if (this.opts.zoom) this.canvas.addEventListener('wheel', this.onWheel, { passive: false });
+  }
+
+  /** Enable or disable wheel/pinch zoom interactions at runtime (used by Sky View). */
+  setZoomEnabled(on: boolean) {
+    this.zoomEnabled = on;
+    if (this.opts.interactive) {
+      this.canvas.style.touchAction = this.zoomEnabled ? 'none' : 'pan-y pinch-zoom';
+    }
+  }
+
+  /** Blend toward the centered, unobstructed Sky View composition (and back on exit). */
+  setSkyView(on: boolean) {
+    this.skyTarget = on ? 1 : 0;
+    if (this.opts.reducedMotion) {
+      this.skyAmount = this.skyTarget;
+      this.skyEase = smooth(this.skyAmount);
+    }
   }
 
   /** Zoom by a factor (pinch / buttons on the universe page). */
   zoomBy(f: number) {
-    this.drag.zoomTarget = Math.max(this.zoomMin, Math.min(2.2, this.drag.zoomTarget * f));
+    this.drag.zoomTarget = Math.max(this.zoomMin, Math.min(this.zoomMax, this.drag.zoomTarget * f));
   }
 
   /** Glide the camera to a galaxy-local point (or back out with null), with a gentle orbital arc. */
@@ -976,6 +1010,15 @@ export class GalaxyEngine {
   resetView() {
     this.drag.az = this.drag.el = this.drag.vaz = this.drag.vel = 0;
     this.drag.zoomTarget = 1;
+    this.returning = false;
+  }
+
+  /** Smoothly return orbit offsets and zoom to the authored pose (used when exiting Sky View). */
+  resetViewSmooth() {
+    this.drag.vaz = 0;
+    this.drag.vel = 0;
+    this.drag.zoomTarget = 1;
+    this.returning = true;
   }
 
   resize() {
@@ -1019,10 +1062,12 @@ export class GalaxyEngine {
     const a = this.poses[Math.max(0, i)];
     const b = this.poses[Math.min(n - 1, i + 1)];
 
-    const zoom = this.drag.zoom;
+    const poseDist = Math.exp(lerp(Math.log(a.dist), Math.log(b.dist), t));
+    this.baseDist = poseDist;
+    const zoom = Math.max(this.zoomMin, Math.min(this.zoomMax, this.drag.zoom));
     const target = this.targetTmp.set(lerp(a.target[0], b.target[0], t), lerp(a.target[1], b.target[1], t), lerp(a.target[2], b.target[2], t));
     // Interpolate distance in log space so long dollies feel even.
-    let dist = Math.exp(lerp(Math.log(a.dist), Math.log(b.dist), t));
+    let dist = poseDist;
     let focusSwoop = 0;
     if (this.focusAmt > 0.0001 && this.focusLocal) {
       const f = this.focusTmp.copy(this.focusLocal).applyMatrix4(this.galaxy.matrixWorld);
@@ -1032,10 +1077,11 @@ export class GalaxyEngine {
       dist = Math.exp(lerp(Math.log(dist), Math.log(this.focusDist), e));
     }
     dist *= zoom;
+    dist = Math.min(280, dist);
     // Zero-G Lissajous idle breathing; yields smoothly to drag/zoom/focus and freezes under reduced motion.
     const reduced = !!this.opts.reducedMotion;
     const tw = this.time;
-    const breathScale = reduced ? 0 : this.idleWeight * (this.opts.zoom ? 0.35 : 1);
+    const breathScale = reduced ? 0 : this.idleWeight * (this.zoomEnabled ? 0.35 : 1);
     const breathAz = (Math.sin(tw * 0.27) * 0.022 + Math.sin(tw * 0.13 + 1.1) * 0.012) * breathScale;
     const breathEl = (Math.cos(tw * 0.21 + 0.4) * 0.014 + Math.sin(tw * 0.11) * 0.008) * breathScale;
     dist *= 1 + Math.sin(tw * 0.17 + 0.8) * 0.018 * breathScale;
@@ -1051,22 +1097,57 @@ export class GalaxyEngine {
     let camX = target.x + dist * Math.cos(el) * Math.sin(az);
     let camY = target.y + dist * Math.sin(el);
     let camZ = target.z + dist * Math.cos(el) * Math.cos(az);
-    if (this.opts.planets === 'universe' && this.planetSystem) {
-      // Keep the camera safely outside Halo_Uni's surface and rings (R = 4.3, ring outer ~2.28R).
-      const body = this.planetSystem.getBodyState('halo_uni', this.haloGuardTmp);
-      if (body) {
-        const guard = Math.max(11.5, body.radius * 2.28 + 1.5);
-        const dx = camX - this.haloGuardTmp.x;
-        const dy = camY - this.haloGuardTmp.y;
-        const dz = camZ - this.haloGuardTmp.z;
-        const d = Math.hypot(dx, dy, dz);
-        if (d < guard && d > 0.0001) {
-          const s = guard / d;
-          camX = this.haloGuardTmp.x + dx * s;
-          camY = this.haloGuardTmp.y + dy * s;
-          camZ = this.haloGuardTmp.z + dz * s;
-        }
+    // Hard outer distance cap (world units from origin) so far zoom-outs stay in the sky.
+    const originDist = Math.hypot(camX, camY, camZ);
+    if (originDist > 280) {
+      const s = 280 / originDist;
+      camX *= s;
+      camY *= s;
+      camZ *= s;
+    }
+    // Per-body live sphere standoff guards (plus galaxy core) keep the camera outside every solid body.
+    const pushOut = (cx: number, cy: number, cz: number, clearance: number) => {
+      const dx = camX - cx;
+      const dy = camY - cy;
+      const dz = camZ - cz;
+      const d = Math.hypot(dx, dy, dz);
+      if (d >= clearance) return;
+      if (d < 1e-3) {
+        camX = cx;
+        camY = cy + clearance;
+        camZ = cz;
+        return;
       }
+      const s = clearance / d;
+      camX = cx + dx * s;
+      camY = cy + dy * s;
+      camZ = cz + dz * s;
+    };
+    const preset = this.opts.planets ?? 'home';
+    const GUARD_MARGIN = 0.15;
+    if (preset === 'home' && this.planetSystem && this.explorerSystem) {
+      const guards: [PlanetAnchorId, number][] = [
+        ['aurelia', 13.5],
+        ['vesper', 7.0],
+        ['cinder', 5.5],
+        ['nyx', 4.0],
+      ];
+      // Two passes resolve mutual proximity (e.g. Aurelia/Vesper overlap) cleanly.
+      for (let pass = 0; pass < 2; pass++) {
+        for (const [id, clearance] of guards) {
+          const body = this.planetSystem.getBodyState(id, this.haloGuardTmp);
+          if (body) pushOut(this.haloGuardTmp.x, this.haloGuardTmp.y, this.haloGuardTmp.z, clearance + GUARD_MARGIN);
+        }
+        const b612 = this.explorerSystem.getBodyState('b612', this.haloGuardTmp);
+        if (b612) pushOut(this.haloGuardTmp.x, this.haloGuardTmp.y, this.haloGuardTmp.z, 4.0 + GUARD_MARGIN);
+        pushOut(0, 0, 0, 12.0 + GUARD_MARGIN);
+      }
+    } else if (preset === 'universe' && this.planetSystem) {
+      const halo = this.planetSystem.getBodyState('halo_uni', this.haloGuardTmp);
+      if (halo) pushOut(this.haloGuardTmp.x, this.haloGuardTmp.y, this.haloGuardTmp.z, 14.0 + GUARD_MARGIN);
+      pushOut(0, 0, 0, 8.0 + GUARD_MARGIN);
+    } else {
+      pushOut(0, 0, 0, 8.0 + GUARD_MARGIN);
     }
     this.camera.position.set(camX, camY, camZ);
     this.camera.lookAt(target);
@@ -1082,7 +1163,11 @@ export class GalaxyEngine {
     const sy = narrow
       ? (Math.abs(explicitSy) > 0.001 ? explicitSy : Math.abs(shift) * 1.1)
       : explicitSy;
-    if (Math.abs(sx) > 0.001 || Math.abs(sy) > 0.001) this.camera.setViewOffset(w, h, -sx * w, -sy * h, w, h);
+    // Sky View centers the galaxy by blending the authored directional framing offset to zero.
+    const skyKeep = 1 - this.skyEase;
+    const viewSx = sx * skyKeep;
+    const viewSy = sy * skyKeep;
+    if (Math.abs(viewSx) > 0.001 || Math.abs(viewSy) > 0.001) this.camera.setViewOffset(w, h, -viewSx * w, -viewSy * h, w, h);
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     if (instant) this.shown = p;
@@ -1133,11 +1218,33 @@ export class GalaxyEngine {
     // Under reduced motion, single on-demand frames snap straight to their target pose.
     const k = reduced ? 1 : 1 - Math.exp(-dt * 2.6);
     this.shown += (this.progress - this.shown) * k;
+    if (reduced) {
+      this.skyAmount = this.skyTarget;
+    } else {
+      this.skyAmount += (this.skyTarget - this.skyAmount) * (1 - Math.exp(-dt * 3.2));
+      if (Math.abs(this.skyTarget - this.skyAmount) < 0.0005) this.skyAmount = this.skyTarget;
+    }
+    this.skyEase = smooth(this.skyAmount);
     if (!this.drag.active) {
-      this.drag.vaz *= Math.exp(-dt * 3);
-      this.drag.vel *= Math.exp(-dt * 3);
-      this.drag.az += this.drag.vaz * dt * 20;
-      this.drag.el = Math.max(-0.9, Math.min(0.9, this.drag.el + this.drag.vel * dt * 20));
+      if (this.returning) {
+        const rk = reduced ? 1 : 1 - Math.exp(-dt * 4.5);
+        this.drag.az += (0 - this.drag.az) * rk;
+        this.drag.el += (0 - this.drag.el) * rk;
+        this.drag.vaz = 0;
+        this.drag.vel = 0;
+        if (Math.abs(this.drag.az) < 0.0005 && Math.abs(this.drag.el) < 0.0005) {
+          this.drag.az = 0;
+          this.drag.el = 0;
+          this.returning = false;
+        }
+      } else {
+        this.drag.vaz *= Math.exp(-dt * 3);
+        this.drag.vel *= Math.exp(-dt * 3);
+        this.drag.az += this.drag.vaz * dt * 20;
+        this.drag.el = Math.max(-0.9, Math.min(0.9, this.drag.el + this.drag.vel * dt * 20));
+      }
+    } else if (this.returning) {
+      this.returning = false;
     }
     this.drag.zoom += (this.drag.zoomTarget - this.drag.zoom) * (reduced ? 1 : 1 - Math.exp(-dt * 5));
     this.focusAmt += (this.focusWanted - this.focusAmt) * (reduced ? 1 : 1 - Math.exp(-dt * 2.2));

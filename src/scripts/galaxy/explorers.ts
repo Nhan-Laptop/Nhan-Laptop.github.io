@@ -26,6 +26,7 @@ export interface ExplorerUpdateContext {
 
 export interface ExplorerSystem {
   readonly group: THREE.Group;
+  getBodyState(id: 'b612', outPos: THREE.Vector3): PlanetBodyState | null;
   update(ctx: ExplorerUpdateContext): void;
   dispose(): void;
 }
@@ -599,7 +600,7 @@ export function createExplorerSystem(
 ): ExplorerSystem {
   const group = new THREE.Group();
   if (preset === 'none') {
-    return { group, update() {}, dispose() {} };
+    return { group, getBodyState: () => null, update() {}, dispose() {} };
   }
 
   const isLow = quality === 'low';
@@ -1022,6 +1023,11 @@ export function createExplorerSystem(
 
   return {
     group,
+    getBodyState(id, outPos) {
+      if (id !== 'b612' || !b612Mesh) return null;
+      outPos.copy(b612Mesh.position);
+      return { radius: B612_R, visibility: 1 };
+    },
     update(ctx) {
       const t = ctx.reducedMotion ? 0 : ctx.time;
       const dt = Math.max(0.0001, ctx.dt);

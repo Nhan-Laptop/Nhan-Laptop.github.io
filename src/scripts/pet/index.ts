@@ -100,6 +100,7 @@ function bootPet(): void {
   const prefs = loadPrefs();
   const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   let reduced = motionQuery.matches;
+  const isSkyView = () => document.documentElement.hasAttribute('data-sky-view');
 
   const staticFrames = new Map<PetId, string>();
   const idleImages = new Map<PetId, HTMLImageElement | null>();
@@ -303,6 +304,14 @@ function bootPet(): void {
   }
 
   function applyLayout(): void {
+    if (isSkyView()) {
+      stopLoop();
+      clearTransientFx();
+      setStarHidden(true);
+      setZzzHidden(true);
+      actor.hidden = true;
+      return;
+    }
     measureActor();
     safeBottom = measureSafeBottom();
     const next = computeLayout();
@@ -684,7 +693,7 @@ function bootPet(): void {
 
   function frame(now: number): void {
     rafId = 0;
-    if (!prefs.enabled || reduced || document.hidden || pointerDragging || layoutMode === 'collapsed') return;
+    if (!prefs.enabled || reduced || document.hidden || pointerDragging || layoutMode === 'collapsed' || isSkyView()) return;
     // Gently throttle checks while completely stationary (idle/sleep, no active projectile/celebration).
     const stationary =
       (currentSnapshot.state === 'idle' || currentSnapshot.state === 'sleep') &&
@@ -703,7 +712,7 @@ function bootPet(): void {
   }
 
   function startLoop(): void {
-    if (rafId || pointerDragging || !prefs.enabled || reduced || document.hidden || layoutMode === 'collapsed') return;
+    if (rafId || pointerDragging || !prefs.enabled || reduced || document.hidden || layoutMode === 'collapsed' || isSkyView()) return;
     lastFrame = 0;
     rafId = requestAnimationFrame(frame);
   }
@@ -749,7 +758,7 @@ function bootPet(): void {
   }
 
   function throwStarTo(targetX?: number, targetY?: number): void {
-    if (layoutMode === 'parked' || layoutMode === 'collapsed') return;
+    if (isSkyView() || layoutMode === 'parked' || layoutMode === 'collapsed') return;
     const b = currentBounds;
     const x =
       targetX !== undefined && Number.isFinite(targetX)
@@ -777,6 +786,7 @@ function bootPet(): void {
   }
 
   function isModalOpen(): boolean {
+    if (isSkyView()) return true;
     for (const dialog of document.querySelectorAll<HTMLElement>('dialog[open]')) {
       if (isVisible(dialog)) return true;
     }
@@ -786,6 +796,7 @@ function bootPet(): void {
   }
 
   function isOverlayOpen(): boolean {
+    if (isSkyView()) return true;
     if (isModalOpen()) return true;
     return isVisible(document.querySelector<HTMLElement>('[data-card]'));
   }
@@ -928,7 +939,7 @@ function bootPet(): void {
   actor.addEventListener('dblclick', (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!prefs.enabled) return;
+    if (!prefs.enabled || isSkyView()) return;
     const target = engine.pickAwayTarget();
     throwStarTo(target.x, target.y);
   });
@@ -1046,11 +1057,13 @@ function bootPet(): void {
     '[data-pet-dock]',
     '[data-pet-popover]',
     '[data-pet-header-trigger]',
+    '[data-sky-view-trigger]',
+    '[data-sky-exit]',
   ].join(', ');
 
   document.addEventListener('dblclick', (e) => {
     if (e.defaultPrevented || e.button !== 0) return;
-    if (!prefs.enabled || reduced) return;
+    if (!prefs.enabled || reduced || isSkyView()) return;
     if (isModalOpen()) return;
     if (window.getSelection()?.toString().trim()) return;
 
@@ -1194,6 +1207,29 @@ function bootPet(): void {
     if (dock) dock.hidden = false;
     syncChrome();
     applyLayout();
+    if (isSkyView()) hideForSkyView();
+  });
+
+  function hideForSkyView(): void {
+    cancelActiveDrag();
+    closePopover();
+    stopLoop();
+    clearTransientFx();
+    clearReducedFeedback();
+    setStarHidden(true);
+    setZzzHidden(true);
+    actor.hidden = true;
+    syncChrome();
+  }
+
+  function restoreFromSkyView(): void {
+    syncChrome();
+    applyLayout();
+  }
+
+  window.addEventListener('skyviewchange', () => {
+    if (isSkyView()) hideForSkyView();
+    else restoreFromSkyView();
   });
 
   /* Initial wiring: apply layout mode before the first visible frame (zero pre-boot flash). */
@@ -1204,6 +1240,7 @@ function bootPet(): void {
   syncChrome();
   applyLayout();
   if (summonRequested) setPopover(true);
+  if (isSkyView()) hideForSkyView();
   document.documentElement.dataset.petReady = 'true';
 }
 

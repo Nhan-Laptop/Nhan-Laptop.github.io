@@ -464,3 +464,14 @@
     will-change: auto !important;
   }
 }
+
+/* Sky View: hide and freeze the pet completely (JS also stops its rAF loop). */
+html[data-sky-view='true'] [data-pet-root],
+html[data-sky-view='true'] [data-pet-dock],
+html[data-sky-view='true'] [data-pet-popover],
+html[data-sky-view='true'] [data-pet-header-trigger] {
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: none !important;
+}

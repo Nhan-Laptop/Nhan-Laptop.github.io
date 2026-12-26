@@ -46,7 +46,7 @@ const chapterSection = 'pointer-events-none relative z-10 flex min-h-[76svh] sm:
   <link slot="head" rel="preload" as="image" href={url('/galaxy-poster-mobile.webp')} media="(max-width: 767.98px)" fetchpriority="high" />
 
   <!-- Z-0 Far Field: fixed WebGL galaxy stage with smooth directional atmospheric scrims -->
-  <div class="fixed inset-0 -z-10 bg-void" aria-hidden="true">
+  <div data-stage class="fixed inset-0 -z-10 bg-void" aria-hidden="true">
     <picture data-poster class="absolute inset-0 size-full transition-opacity duration-[1600ms]">
       <source media="(max-width: 767.98px)" srcset={url('/galaxy-poster-mobile.webp')} width="900" height="1600" />
       <img
@@ -87,7 +87,7 @@ const chapterSection = 'pointer-events-none relative z-10 flex min-h-[76svh] sm:
         <span class="h-3 w-px bg-line-strong"></span>
         <span><span data-hud-distance class="text-star tabular-nums"></span> ly</span>
       </div>
-      <span data-hud-hint class="hud-pill rounded-full px-3.5 py-2 text-mist transition-opacity duration-700">Drag to orbit · scroll to fly</span>
+      <span data-hud-hint class="hud-pill rounded-full px-3.5 py-2 text-mist transition-opacity duration-700 sm:mr-[104px] min-[1420px]:mr-[62px]">Drag to orbit · scroll to fly</span>
     </div>
   </div>
 
@@ -104,11 +104,24 @@ const chapterSection = 'pointer-events-none relative z-10 flex min-h-[76svh] sm:
           <span class="hud-pill pointer-events-none absolute right-full top-1/2 mr-3 -translate-y-1/2 whitespace-nowrap rounded-full px-2.5 py-0.5 font-mono text-xs uppercase tracking-[0.1em] text-ink opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100">
             {c.label}
           </span>
-          <span class="block h-[2px] w-4 rounded-full bg-mist/45 transition-all duration-500 group-hover:bg-ink group-focus-visible:bg-ink group-data-[active]:w-8 group-data-[active]:bg-star group-data-[active]:shadow-[0_0_12px_rgb(255_208_147/0.75)]" />
+          <span class="block h-[2px] w-4 rounded-full bg-mist/45 transition-[width,background-color,box-shadow] duration-500 group-hover:bg-ink group-focus-visible:bg-ink group-data-[active]:w-8 group-data-[active]:bg-star group-data-[active]:shadow-[0_0_12px_rgb(255_208_147/0.75)]" />
         </a>
       ))
     }
   </nav>
+
+  <button
+    type="button"
+    data-sky-view-trigger
+    class="sky-trigger sky-trigger-home hud-pill"
+    aria-pressed="false"
+    aria-keyshortcuts="V"
+    aria-label="Enter pure sky view (V)"
+    title="Pure sky view (V)"
+  >
+    <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+    <span class="sr-only sm:not-sr-only">View</span>
+  </button>
 
   <!-- 00 · Hero -->
   <section id="top" data-chapter class="pointer-events-none relative z-10 flex min-h-[92svh] items-center">
@@ -396,6 +409,21 @@ const chapterSection = 'pointer-events-none relative z-10 flex min-h-[76svh] sm:
       </div>
     </div>
   </section>
+
+  <button
+    type="button"
+    data-sky-exit
+    hidden
+    class="sky-exit"
+    aria-label="Exit pure sky view"
+    aria-keyshortcuts="Escape"
+  >
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"></path><path d="M10.6 5.2A10.8 10.8 0 0 1 12 5c5.4 0 9 5.2 9.6 6.2.2.4.2 1.2 0 1.6-.3.5-1.2 1.9-2.6 3.3"></path><path d="M6.3 6.8C4.2 8.3 2.9 10.3 2.4 11.2c-.2.4-.2 1.2 0 1.6.6 1 4.2 6.2 9.6 6.2 1.6 0 3-.4 4.3-1.1"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>
+    <span>Exit view</span>
+    <kbd class="sky-exit-kbd hidden sm:inline">Esc</kbd>
+  </button>
+  <p data-sky-hint class="sky-hint" aria-hidden="true"></p>
+  <p data-sky-status class="sr-only" role="status" aria-live="polite"></p>
 
   <script>
     import '../scripts/home';

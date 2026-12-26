@@ -117,6 +117,7 @@ function initLiquid(nav: HTMLElement, lens: HTMLElement) {
   let raf = 0;
   let last = 0;
   let press: { id: number; x: number; y: number; dragged: boolean } | null = null;
+  let swallowCtrl: AbortController | null = null;
 
   function step(now: number) {
     const dt = Math.min(0.032, (now - last) / 1000 || 0.016);
@@ -153,9 +154,26 @@ function initLiquid(nav: HTMLElement, lens: HTMLElement) {
     cancelAnimationFrame(raf);
     raf = 0;
     x = vx = p = vp = tp = 0;
+    if (press) {
+      try {
+        if (nav.hasPointerCapture?.(press.id)) nav.releasePointerCapture(press.id);
+      } catch {
+        /* capture may already be released */
+      }
+    }
     press = null;
     nav.removeAttribute('data-lens');
+    lens.style.transform = '';
+    lens.style.opacity = '';
     lens.style.willChange = '';
+    if (swallowCtrl) {
+      swallowCtrl.abort();
+      swallowCtrl = null;
+    }
+    if (swallowTimer) {
+      window.clearTimeout(swallowTimer);
+      swallowTimer = 0;
+    }
   }
 
   const centre = (a: HTMLElement) => a.offsetLeft + a.offsetWidth / 2;
@@ -177,25 +195,41 @@ function initLiquid(nav: HTMLElement, lens: HTMLElement) {
     wake();
   }
 
+  let swallowTimer = 0;
   /** Eat the click that ends a drag, and no later one. Touch browsers may send it in a later task. */
   function swallowClick() {
+    if (swallowCtrl) swallowCtrl.abort();
+    if (swallowTimer) {
+      window.clearTimeout(swallowTimer);
+      swallowTimer = 0;
+    }
     const done = new AbortController();
+    swallowCtrl = done;
+    const clear = () => {
+      done.abort();
+      if (swallowCtrl === done) swallowCtrl = null;
+      if (swallowTimer) {
+        window.clearTimeout(swallowTimer);
+        swallowTimer = 0;
+      }
+    };
     const once = { capture: true, signal: done.signal };
     addEventListener(
       'click',
       (e) => {
         e.preventDefault();
         e.stopImmediatePropagation();
-        done.abort();
+        clear();
       },
       once,
     );
-    addEventListener('pointerdown', () => done.abort(), once);
-    setTimeout(() => done.abort(), 400);
+    addEventListener('pointerdown', clear, once);
+    swallowTimer = window.setTimeout(clear, 400);
   }
 
   nav.addEventListener('pointerdown', (e) => {
     if (!enabled || !size || press || !e.isPrimary || e.button !== 0) return;
+    if (document.documentElement.hasAttribute('data-sky-view')) return;
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     press = { id: e.pointerId, x: e.clientX, y: e.clientY, dragged: false };
     if (!raf) x = current ? centre(current) : localX(e);
@@ -228,6 +262,7 @@ function initLiquid(nav: HTMLElement, lens: HTMLElement) {
     if (!inside) return cancel();
     const link = nearest(localX(e));
     press = null;
+    if (document.documentElement.hasAttribute('data-sky-view')) return;
     tx = centre(link);
     wake();
     if (link.pathname !== location.pathname) location.assign(link.href);
@@ -239,7 +274,10 @@ function initLiquid(nav: HTMLElement, lens: HTMLElement) {
   addEventListener('pageshow', (e) => e.persisted && rest());
 
   function sync() {
-    enabled = wide.matches && !calm.some((q) => q.matches);
+    enabled =
+      wide.matches &&
+      !calm.some((q) => q.matches) &&
+      !document.documentElement.hasAttribute('data-sky-view');
     if (enabled) {
       nav.toggleAttribute('data-refract', mapped);
       void fit();
@@ -249,6 +287,7 @@ function initLiquid(nav: HTMLElement, lens: HTMLElement) {
     }
   }
   for (const q of [wide, ...calm]) q.addEventListener('change', sync);
+  window.addEventListener('skyviewchange', sync);
   let timer = 0;
   new ResizeObserver(() => {
     clearTimeout(timer);

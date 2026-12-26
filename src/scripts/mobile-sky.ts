@@ -8,6 +8,12 @@ export interface MobileSkyOptions {
   reduced?: boolean;
 }
 
+export interface MobileSkyController {
+  dispose(): void;
+  /** Freeze the scroll parallax at a fixed offset (Sky View lock) or pass null to resume. */
+  setScrollOverride(y: number | null): void;
+}
+
 interface Star {
   x: number;
   y: number;
@@ -378,9 +384,9 @@ function makeGlowSprite(coreRgb: string, haloRgb: string): HTMLCanvasElement {
   return sprite;
 }
 
-export function initMobileSky(canvas: HTMLCanvasElement, options: MobileSkyOptions = {}): () => void {
+export function initMobileSky(canvas: HTMLCanvasElement, options: MobileSkyOptions = {}): MobileSkyController {
   const rawCtx = canvas.getContext('2d', { alpha: true });
-  if (!rawCtx) return () => {};
+  if (!rawCtx) return { dispose() {}, setScrollOverride() {} };
   const ctx: CanvasRenderingContext2D = rawCtx;
   canvas.hidden = false;
   const reduced = !!options.reduced;
@@ -417,6 +423,7 @@ export function initMobileSky(canvas: HTMLCanvasElement, options: MobileSkyOptio
   let meteorDX = 0;
   let meteorDY = 0;
   let prevMs = -1;
+  let scrollOverride: number | null = null;
 
   let width = 1;
   let height = 1;
@@ -443,7 +450,7 @@ export function initMobileSky(canvas: HTMLCanvasElement, options: MobileSkyOptio
     if (disposed) return;
     lastDraw = ms;
     const t = reduced ? 0 : ms / 1000;
-    const scroll = window.scrollY || 0;
+    const scroll = scrollOverride ?? (window.scrollY || 0);
     const dt = reduced || prevMs < 0 ? 0 : Math.min(0.1, Math.max(0, (ms - prevMs) / 1000));
     if (!reduced) prevMs = ms;
     ctx.clearRect(0, 0, width, height);
@@ -706,22 +713,27 @@ export function initMobileSky(canvas: HTMLCanvasElement, options: MobileSkyOptio
   addEventListener('resize', onResize, { passive: true });
   document.addEventListener('visibilitychange', onVisibility);
 
-  return () => {
-    disposed = true;
-    stopLoop();
-    if (resizeRaf) cancelAnimationFrame(resizeRaf);
-    resizeRaf = 0;
-    removeEventListener('resize', onResize);
-    document.removeEventListener('visibilitychange', onVisibility);
-    ctx.clearRect(0, 0, width, height);
-    deepMistA.width = deepMistA.height = 0;
-    deepMistB.width = deepMistB.height = 0;
-    veilMist.width = veilMist.height = 0;
-    scoutSprite.width = scoutSprite.height = 0;
-    b612Sprite.width = b612Sprite.height = 0;
-    walkerSprite.width = walkerSprite.height = 0;
-    for (const sprite of haloSprites.values()) sprite.width = sprite.height = 0;
-    if (meteorHead) meteorHead.width = meteorHead.height = 0;
-    canvas.hidden = true;
+  return {
+    dispose() {
+      disposed = true;
+      stopLoop();
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      resizeRaf = 0;
+      removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onVisibility);
+      ctx.clearRect(0, 0, width, height);
+      deepMistA.width = deepMistA.height = 0;
+      deepMistB.width = deepMistB.height = 0;
+      veilMist.width = veilMist.height = 0;
+      scoutSprite.width = scoutSprite.height = 0;
+      b612Sprite.width = b612Sprite.height = 0;
+      walkerSprite.width = walkerSprite.height = 0;
+      for (const sprite of haloSprites.values()) sprite.width = sprite.height = 0;
+      if (meteorHead) meteorHead.width = meteorHead.height = 0;
+      canvas.hidden = true;
+    },
+    setScrollOverride(y: number | null) {
+      scrollOverride = y;
+    },
   };
 }

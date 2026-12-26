@@ -1,4 +1,5 @@
 /* Site-wide progressive enhancement: mobile menu, lazy ⌘K search, reveals. */
+import { setInertReason } from './inert';
 
 /* Mobile menu */
 const toggle = document.querySelector<HTMLButtonElement>('[data-menu-toggle]');
@@ -11,7 +12,7 @@ function setMenu(open: boolean, refocus = false) {
   toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
   menu.hidden = backdrop.hidden = !open;
   document.documentElement.toggleAttribute('data-menu-open', open);
-  document.querySelectorAll<HTMLElement>('#main, body > footer').forEach((el) => (el.inert = open));
+  document.querySelectorAll<HTMLElement>('#main, body > footer').forEach((el) => setInertReason(el, 'menu', open));
   if (refocus) toggle.focus({ preventScroll: true });
 }
 toggle?.addEventListener('click', () => setMenu(!menuOpen()));
@@ -24,6 +25,7 @@ addEventListener(
   (event) => {
     if (event.key !== 'Escape' || !menuOpen() || document.querySelector('dialog[open]')) return;
     event.stopPropagation();
+    event.stopImmediatePropagation();
     setMenu(false, true);
   },
   true,

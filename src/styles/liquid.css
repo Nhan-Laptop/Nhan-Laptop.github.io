@@ -221,6 +221,30 @@ html[data-menu-open] {
   }
 }
 
+/* Sky View: hide the header without leaving any transform/opacity/transition at rest.
+   The transitional rules only match while the state attributes are present. */
+html[data-sky-view='true'] [data-header] {
+  opacity: 0;
+  transform: translate3d(0, -8px, 0);
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 220ms var(--ease-out-expo),
+    transform 220ms var(--ease-out-expo),
+    visibility 0s 220ms;
+}
+html[data-sky-exiting='true'] [data-header] {
+  transition:
+    opacity 220ms var(--ease-out-expo),
+    transform 220ms var(--ease-out-expo);
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-sky-view='true'] [data-header],
+  html[data-sky-exiting='true'] [data-header] {
+    transition: none !important;
+  }
+}
+
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   [data-header],
   .lg-surface,

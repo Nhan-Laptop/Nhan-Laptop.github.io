@@ -4,7 +4,7 @@ import { rng } from './model';
 import type { Quality } from './engine';
 
 export type PlanetPreset = 'home' | 'universe' | 'none';
-export type PlanetAnchorId = 'aurelia' | 'vesper' | 'cinder' | 'halo_uni';
+export type PlanetAnchorId = 'aurelia' | 'vesper' | 'cinder' | 'nyx' | 'halo_uni';
 
 export interface PlanetBodyState {
   radius: number;
@@ -1043,6 +1043,7 @@ export function createPlanetSystem(preset: PlanetPreset, quality: Quality): Plan
     {
       const R = 1.35;
       const { g, invQ } = makeBody([4.42, 2.68, -3.14], [0.7, 0.6, 0.7], 0.20, [-0.18, 0, 0.14]);
+      anchors.nyx = { g, state: { radius: R, visibility: 1 }, getVis: () => (g.visible ? 1 : 0) };
       const coreDir = g.position.clone().multiplyScalar(-1).normalize();
       const local = coreDir.clone().applyQuaternion(invQ);
       const lightW = coreDir.clone();

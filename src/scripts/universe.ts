@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GalaxyEngine, webglAvailable } from './galaxy/engine';
 import { armPoint, rng } from './galaxy/model';
 import type { UniverseEdge } from './galaxy/universe-layer';
+import { initSkyView, isSkyView } from './sky-view';
 
 type Star = { id: string; t: string; h: string; c: string; d: string; s: string; g: string[]; m: number };
 const raw = JSON.parse(document.querySelector('[data-stars]')?.textContent || '{"posts":[],"colors":{}}');
@@ -293,7 +294,13 @@ const syncFromHash = () => {
 addEventListener('hashchange', syncFromHash);
 addEventListener('popstate', syncFromHash);
 
-if (!webglAvailable()) {
+const hasWebgl = webglAvailable();
+const viewTrigger = document.querySelector<HTMLButtonElement>('[data-sky-view-trigger]');
+if (!hasWebgl) {
+  if (viewTrigger) {
+    viewTrigger.hidden = true;
+    viewTrigger.disabled = true;
+  }
   setList(true);
 } else {
   const tmp = new THREE.Vector3();
@@ -402,6 +409,7 @@ if (!webglAvailable()) {
   };
 
   const renderMarkers = (e: GalaxyEngine) => {
+    if (isSkyView()) return;
     const narrow = layerWidth < 700;
     const minY = narrow ? 344 : 16;
     const maxY = narrow ? Math.max(minY + 120, layerHeight - 82) : layerHeight - 16;
@@ -500,6 +508,10 @@ if (!webglAvailable()) {
       onFrame: (e) => renderMarkers(e),
     });
     engine.setUniverseVisibility(visArray);
+    if (isSkyView()) {
+      engine.setSkyView(true);
+      if (!reduced) engine.setZoomEnabled(true);
+    }
     // Deep link: /universe.html#ctf/writeup-x (or a hash selection that landed before boot).
     const fromHash = readHashId();
     const target = posts.find((p) => p.id === fromHash);
@@ -554,6 +566,31 @@ if (!webglAvailable()) {
   });
   addEventListener('pageshow', (event) => {
     if (event.persisted && engine && !reduced) engine.start();
+  });
+
+  initSkyView({
+    page: 'universe',
+    reduced,
+    interactive: !reduced,
+    onEnter() {
+      if (listToggle.getAttribute('aria-expanded') === 'true') setList(false);
+      setHover(null);
+      if (engine) {
+        engine.setSkyView(true);
+        if (!reduced) engine.setZoomEnabled(true);
+        else engine.renderOnce();
+      }
+    },
+    onExit() {
+      if (!engine) return;
+      engine.setSkyView(false);
+      if (current) measureCard();
+      if (reduced) engine.renderOnce();
+      else renderMarkers(engine);
+    },
+    onWheelZoom(deltaY) {
+      engine?.zoomBy(Math.exp(deltaY * 0.0012));
+    },
   });
 
   requestAnimationFrame(startUniverse);

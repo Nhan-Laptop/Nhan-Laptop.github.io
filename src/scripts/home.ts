@@ -1,7 +1,8 @@
 /* Homepage: scroll-driven flight through the galaxy. */
 import type { GalaxyEngine, Pose } from './galaxy/engine';
 import type Lenis from 'lenis';
-import { initMobileSky } from './mobile-sky';
+import { initMobileSky, type MobileSkyController } from './mobile-sky';
+import { initSkyView, isSkyView } from './sky-view';
 
 // One camera pose per chapter (data-chapter sections, in order).
 const POSES: Pose[] = [
@@ -97,7 +98,7 @@ function updateHudFade() {
 
 let disposed = false;
 let engine: GalaxyEngine | null = null;
-let disposeMobileSky: (() => void) | null = null;
+let mobileSky: MobileSkyController | null = null;
 let lenis: Lenis | null = null;
 let lastLyText = '';
 
@@ -144,6 +145,11 @@ async function bootWebGL() {
   }
   engine = instance;
   instance.progress = posterMode ? Number(new URLSearchParams(location.search).get('pose') || 0) : scrollProgress();
+  if (!posterMode && isSkyView()) {
+    instance.progress = scrollProgress();
+    instance.setSkyView(true);
+    instance.setZoomEnabled(true);
+  }
   instance.renderOnce();
   if (posterMode) {
     for (let i = 0; i < 4; i++) instance.renderOnce();
@@ -166,12 +172,18 @@ async function boot() {
   }
   if (reduced) {
     // No Three.js, no Lenis: a static ethereal sky repaint only.
-    if (isMobileSky && mobileSkyCanvas) disposeMobileSky = initMobileSky(mobileSkyCanvas, { reduced: true });
+    if (isMobileSky && mobileSkyCanvas) {
+      mobileSky = initMobileSky(mobileSkyCanvas, { reduced: true });
+      if (isSkyView()) mobileSky.setScrollOverride(skyScrollY0);
+    }
     return;
   }
   if (isMobileSky) {
     // Mobile: lightweight Canvas 2D starlight over the portrait poster, native touch scrolling.
-    if (mobileSkyCanvas) disposeMobileSky = initMobileSky(mobileSkyCanvas, { reduced: false });
+    if (mobileSkyCanvas) {
+      mobileSky = initMobileSky(mobileSkyCanvas, { reduced: false });
+      if (isSkyView()) mobileSky.setScrollOverride(skyScrollY0);
+    }
     return;
   }
   await bootWebGL();
@@ -184,8 +196,10 @@ let scrollRaf = 0;
 function tick(time: number) {
   scrollRaf = 0;
   if (disposed || document.hidden || !desktopLoop) return;
-  lenis?.raf(time);
-  if (engine) engine.progress = scrollProgress();
+  if (!isSkyView()) {
+    lenis?.raf(time);
+    if (engine) engine.progress = scrollProgress();
+  }
   scrollRaf = requestAnimationFrame(tick);
 }
 
@@ -209,6 +223,7 @@ if (desktopLoop) {
       const { default: LenisCtor } = await import('lenis');
       if (disposed || !desktopLoop) return;
       lenis = new LenisCtor({ duration: 1.15, easing: (t) => 1 - Math.pow(1 - t, 4), anchors: { offset: 0 } });
+      if (isSkyView()) lenis.stop();
     } catch (err) {
       console.warn('Smooth scroll unavailable.', err);
     }
@@ -257,8 +272,8 @@ const onPageHide = (event: PageTransitionEvent) => {
   lenis = null;
   engine?.dispose();
   engine = null;
-  disposeMobileSky?.();
-  disposeMobileSky = null;
+  mobileSky?.dispose();
+  mobileSky = null;
 };
 const onPageShow = (event: PageTransitionEvent) => {
   if (!event.persisted || disposed) return;
@@ -269,6 +284,34 @@ const onPageShow = (event: PageTransitionEvent) => {
     engine?.start();
   }
 };
+
+initSkyView({
+  page: 'home',
+  reduced,
+  interactive: () => Boolean(engine) && !reduced && !isMobileSky,
+  onEnter(scrollY0) {
+    lenis?.stop();
+    if (engine) {
+      engine.progress = scrollProgress();
+      engine.setSkyView(true);
+      engine.setZoomEnabled(true);
+    }
+    mobileSky?.setScrollOverride(scrollY0);
+  },
+  onExit() {
+    engine?.setZoomEnabled(false);
+    engine?.setSkyView(false);
+    engine?.resetViewSmooth();
+    if (engine) engine.progress = scrollProgress();
+    mobileSky?.setScrollOverride(null);
+    lenis?.start();
+    updateChrome(scrollProgress());
+    updateHudFade();
+  },
+  onWheelZoom(deltaY) {
+    engine?.zoomBy(Math.exp(deltaY * 0.0012));
+  },
+});
 
 measureChapters();
 addEventListener('resize', onResize, { passive: true });
